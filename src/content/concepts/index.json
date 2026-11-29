@@ -162,7 +162,8 @@
       "instruction-adherence"
     ],
     "articles": [
-      "instruction-file-structure-compliance"
+      "instruction-file-structure-compliance",
+      "skillsbench-per-task-skill-gating-is-noise"
     ],
     "addedOn": "21-07-2026"
   },
@@ -614,6 +615,33 @@
       "serving-stack-before-quantization-coding-agents"
     ],
     "addedOn": "17-06-2026"
+  },
+  {
+    "id": "agent-skill",
+    "label": {
+      "en": "Agent skill",
+      "fr": "Skill d'agent"
+    },
+    "definition": {
+      "en": "A packaged unit of procedural guidance, usually a directory holding an instruction file and optional scripts or reference material, that an agent loads into its context when a task calls for it. Its effect is measured by running the same tasks with and without it, and that effect varies with the model and the harness that load it.",
+      "fr": "Unité d'instructions procédurales empaquetée, en général un répertoire qui contient un fichier d'instructions et éventuellement des scripts ou de la documentation de référence, que l'agent charge dans son contexte quand une tâche le demande. On mesure son effet en faisant tourner les mêmes tâches avec et sans elle, et cet effet varie selon le modèle et le harness qui la chargent."
+    },
+    "theme": "agentic-ai",
+    "aliases": [
+      "agent skills",
+      "skill library",
+      "packaged agent skill",
+      "bibliothèque de skills"
+    ],
+    "related": [
+      "agent-instruction-file",
+      "agent-scaffold",
+      "context-ablation"
+    ],
+    "articles": [
+      "skillsbench-per-task-skill-gating-is-noise"
+    ],
+    "addedOn": "29-11-2026"
   },
   {
     "id": "agent-state-portability",
@@ -1811,7 +1839,8 @@
     ],
     "articles": [
       "low-resource-language-scores-do-not-transfer-to-an-unseen-language",
-      "system-prompt-persona-shifts-generated-code-security"
+      "system-prompt-persona-shifts-generated-code-security",
+      "skillsbench-per-task-skill-gating-is-noise"
     ],
     "addedOn": "21-10-2026"
   },
@@ -3301,6 +3330,33 @@
     "addedOn": "03-11-2026"
   },
   {
+    "id": "in-sample-evaluation",
+    "label": {
+      "en": "In-sample evaluation",
+      "fr": "Évaluation sur les données d'ajustement"
+    },
+    "definition": {
+      "en": "Scoring a rule, model or configuration, such as a gate that decides when to apply an intervention, on the same data that was used to choose or fit it. The score then includes the noise the fit happened to capture and overstates the gain on new data. Refitting on shuffled condition labels, where no real effect remains, shows the size of that optimism, and only data held out from the fitting measures the real gain.",
+      "fr": "Fait de noter une règle, un modèle ou une configuration, par exemple une règle qui décide quand appliquer une intervention, sur les données mêmes qui ont servi à la choisir ou à l'ajuster. Le score inclut alors le bruit capté par hasard pendant l'ajustement et surestime le gain sur de nouvelles données. Réajuster sur des étiquettes de condition permutées au hasard, où il ne reste aucun effet réel, donne la taille de cet optimisme, et seules des données tenues à l'écart de l'ajustement mesurent le gain réel."
+    },
+    "theme": "evals-quality",
+    "aliases": [
+      "in-sample scoring",
+      "double dipping",
+      "circular analysis",
+      "évaluation circulaire"
+    ],
+    "related": [
+      "analytic-flexibility",
+      "p-hacking",
+      "offline-evaluation"
+    ],
+    "articles": [
+      "skillsbench-per-task-skill-gating-is-noise"
+    ],
+    "addedOn": "29-11-2026"
+  },
+  {
     "id": "indirect-prompt-injection",
     "label": {
       "fr": "Injection de prompt indirecte",
@@ -4588,6 +4644,32 @@
       "agent-run-analysis-needs-a-replay"
     ],
     "addedOn": "24-11-2026"
+  },
+  {
+    "id": "paired-comparison",
+    "label": {
+      "en": "Paired comparison",
+      "fr": "Comparaison appariée"
+    },
+    "definition": {
+      "en": "An evaluation design that runs each unit, such as one task under the same harness and the same number of seeds, under both conditions being compared, and judges the effect on the per-unit differences rather than on two separate averages. Pairing removes the variation between units from the comparison, so a smaller effect becomes detectable with the same number of runs.",
+      "fr": "Protocole d'évaluation qui fait tourner chaque unité, par exemple une tâche avec le même harness et le même nombre de seeds, dans les deux conditions comparées, puis juge l'effet sur les différences unité par unité plutôt que sur deux moyennes séparées. L'appariement retire de la comparaison la variation entre unités, si bien qu'un effet plus petit devient détectable avec le même nombre de runs."
+    },
+    "theme": "evals-quality",
+    "aliases": [
+      "paired runs",
+      "paired difference",
+      "paired design",
+      "plan apparié"
+    ],
+    "related": [
+      "context-ablation",
+      "randomized-controlled-trial"
+    ],
+    "articles": [
+      "skillsbench-per-task-skill-gating-is-noise"
+    ],
+    "addedOn": "29-11-2026"
   },
   {
     "id": "pass-at-1",
@@ -6365,6 +6447,32 @@
       "mcp-stateless-header-routing-2026-07"
     ],
     "addedOn": "29-07-2026"
+  },
+  {
+    "id": "statistical-power",
+    "label": {
+      "en": "Statistical power",
+      "fr": "Puissance statistique"
+    },
+    "definition": {
+      "en": "The probability that a comparison detects an effect of a given size when that effect is real, set by the number of runs, the noise between runs and the significance threshold. A comparison with too little power cannot tell a real difference from chance in either direction: its non-significant results are not evidence of no effect, and its significant ones tend to overstate the effect.",
+      "fr": "Probabilité qu'une comparaison détecte un effet d'une taille donnée quand cet effet existe, fixée par le nombre de runs, le bruit d'un run à l'autre et le seuil de significativité. Une comparaison qui manque de puissance ne distingue pas un écart réel du hasard, dans un sens comme dans l'autre : ses résultats non significatifs ne prouvent pas l'absence d'effet, et ceux qui sortent significatifs ont tendance à en surestimer la taille."
+    },
+    "theme": "evals-quality",
+    "aliases": [
+      "power analysis",
+      "underpowered comparison",
+      "sample size calculation",
+      "analyse de puissance"
+    ],
+    "related": [
+      "affirmative-null",
+      "paired-comparison"
+    ],
+    "articles": [
+      "skillsbench-per-task-skill-gating-is-noise"
+    ],
+    "addedOn": "29-11-2026"
   },
   {
     "id": "strict-resource-enforcement",

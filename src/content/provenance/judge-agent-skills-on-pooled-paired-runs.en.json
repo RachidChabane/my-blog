@@ -1,0 +1,55 @@
+{
+  "slug": "judge-agent-skills-on-pooled-paired-runs",
+  "lang": "en",
+  "translationKey": "skillsbench-per-task-skill-gating-is-noise",
+  "citations": [
+    {
+      "sourceId": "s1",
+      "label": "SkillsBench (Li et al.)",
+      "url": "https://arxiv.org/abs/2602.12670",
+      "excerpt": "Curated Skills raise the average pass rate from 33.9% to 50.5% (+16.6 percentage points; 25.5% normalized gain), with configuration-level gains ranging from +4.1 to +25.7 pp."
+    },
+    {
+      "sourceId": "s2",
+      "label": "What Does Skill Lift Actually Measure? (Zhang and Long)",
+      "url": "https://arxiv.org/abs/2611.33943",
+      "excerpt": "According to SkillsBench, although human-curated skills can raise the passing rate by about 16.6 percentage points (pp) on average, they have actually reduced the results for some tasks. Later research has started to gate or eliminate skills according to the above per-task gains."
+    },
+    {
+      "sourceId": "s3",
+      "label": "What Does Skill Lift Actually Measure? (noise)",
+      "url": "https://arxiv.org/abs/2611.33943",
+      "excerpt": "No task-level reduction achieved statistical significance in the pooled reanalysis with multiple-testing correction. As there were at most three runs per condition for each cell, the observed negative differences are very susceptible to run-sampling noise, and arithmetically, 58% of the cells could not have shown a decrease."
+    },
+    {
+      "sourceId": "s4",
+      "label": "What Does Skill Lift Actually Measure? (gating)",
+      "url": "https://arxiv.org/abs/2611.33943",
+      "excerpt": "A gating strategy based on the skill-free score seems to improve by 2-3 pp in the logs; however, even after shuffling condition labels to remove any skill effect, it still achieves an increase of 4-7 pp. On the held-out runs not used for fitting and decision-making, there was no statistically significant improvement."
+    },
+    {
+      "sourceId": "s5",
+      "label": "What Does Skill Lift Actually Measure? (audit)",
+      "url": "https://arxiv.org/abs/2611.33943",
+      "excerpt": "the overall average lift for the full set was 18.7 pp. The audit also found that four tasks contained placeholder skill directories, and a certain execution harness additionally added 48 built-in skills in most runs."
+    },
+    {
+      "sourceId": "s6",
+      "label": "Skill Availability and Presentation Granularity (Xu and Wu)",
+      "url": "https://arxiv.org/abs/2605.31408",
+      "excerpt": "Relative to no skill, skill conditions increase task-mean pass rate by 26.7 to 36.0 percentage points for GPT-5.5 and by 18.0 to 26.0 percentage points for DeepSeek V4-Flash."
+    },
+    {
+      "sourceId": "s7",
+      "label": "Skill Availability and Presentation Granularity (presentation)",
+      "url": "https://arxiv.org/abs/2605.31408",
+      "excerpt": "The primary presentation contrasts are smaller and uncertain. Low-abstraction guidance differs from high-abstraction guidance by +0.7 percentage points for GPT-5.5 and -6.7 percentage points for DeepSeek V4-Flash, with both 95% bootstrap confidence intervals crossing zero."
+    },
+    {
+      "sourceId": "s8",
+      "label": "SkillsBench (Li et al.), task-level analysis, full text",
+      "url": "https://arxiv.org/html/2602.12670v4",
+      "excerpt": "13 of 87 tasks show negative Skills deltas;"
+    }
+  ]
+}
