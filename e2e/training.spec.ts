@@ -910,12 +910,12 @@ test.describe('training game', () => {
     await page.goto('/fr/training/');
     const play = (await page.locator('#tg-play').boundingBox())!;
     expect(play.y + play.height).toBeLessThanOrEqual(PHONE.height);
-    const pro = page.locator('table.certs tbody tr').first();
+    const rows = page.locator('table.certs tbody tr');
+    await expect(rows.first()).toContainText('27 novembre 2026');
+    const pro = rows.nth(1);
     await expect(pro).toContainText('15 octobre 2026');
     await expect(pro).toContainText('925/1000');
-    await expect(page.locator('table.certs tbody tr').nth(1)).toContainText(
-      '4 juillet 2026'
-    );
+    await expect(rows.nth(2)).toContainText('4 juillet 2026');
     for (const cell of await pro.locator('td:not(:empty)').all()) {
       const box = (await cell.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
