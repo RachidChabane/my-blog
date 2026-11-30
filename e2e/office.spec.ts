@@ -401,16 +401,19 @@ test.describe('phone', () => {
 
 async function trainingTables(page: Page): Promise<void> {
   const certs = page.locator('table.certs');
-  await expect(certs.locator('tbody tr')).toHaveCount(3);
-  await expect(certs.locator('tbody th[scope="row"]')).toHaveCount(3);
+  await expect(certs.locator('tbody tr')).toHaveCount(4);
+  await expect(certs.locator('tbody th[scope="row"]')).toHaveCount(4);
   await expect(certs.locator('thead th[scope="col"]')).toHaveCount(5);
   await expect(
     certs.locator('tbody th', {
       hasText: 'Claude Certified Architect - Foundations',
     })
   ).toHaveCount(1);
+  await expect(certs.locator('tbody th[scope="row"]').first()).toHaveText(
+    'Claude Certified Developer - Professional'
+  );
   await expect(certs.locator('a[href^="https://www.credly.com/"]')).toHaveCount(
-    2
+    3
   );
   await expect(certs.locator('tbody td', { hasText: '975/990' })).toHaveCount(
     1
