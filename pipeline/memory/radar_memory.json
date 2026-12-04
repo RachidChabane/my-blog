@@ -3325,5 +3325,49 @@
     ],
     "published_at": "2026-12-01",
     "embedding": null
+  },
+  {
+    "translation_key": "amazon-ergo-bedrock-us-or-global-routing-self-host-626gb",
+    "topic_id": "amazon-ergo-bedrock-us-or-global-routing-self-host-626gb",
+    "dedup_key": "amazon ergo bedrock us or global routing self host 626gb",
+    "title": "Amazon Ergo on Bedrock has no EU-only route",
+    "slugs": {
+      "fr": "amazon-ergo-bedrock-aucun-routage-reserve-ue",
+      "en": "amazon-ergo-bedrock-no-eu-only-route"
+    },
+    "sources": [
+      {
+        "label": "AWS What's New, Amazon Ergo is now available on Amazon Bedrock",
+        "url": "https://aws.amazon.com/about-aws/whats-new/2026/11/amazon-ergo-open-weight-foundation-model-amazon-bedrock/",
+        "date": "01-12-2026"
+      },
+      {
+        "label": "Amazon Bedrock User Guide, Amazon Ergo-1.0 model card",
+        "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html",
+        "date": "01-12-2026"
+      },
+      {
+        "label": "Amazon, Introducing Amazon Ergo",
+        "url": "https://www.aboutamazon.com/amazon-ergo",
+        "date": "01-12-2026"
+      },
+      {
+        "label": "Amazon FMR, Ergo model card on Hugging Face",
+        "url": "https://huggingface.co/Amazon-FMR/Ergo/raw/main/README.md",
+        "date": "01-12-2026"
+      },
+      {
+        "label": "vLLM Recipes, Ergo on vLLM",
+        "url": "https://recipes.vllm.ai/Amazon-FMR/Ergo",
+        "date": "01-12-2026"
+      },
+      {
+        "label": "SGLang cookbook, Amazon Ergo",
+        "url": "https://docs.sglang.io/cookbook/autoregressive/Amazon/Ergo",
+        "date": "01-12-2026"
+      }
+    ],
+    "published_at": "2026-12-03",
+    "embedding": null
   }
 ]
