@@ -1,0 +1,31 @@
+{
+  "slug": "meme-niveau-de-preuve-pour-toute-pr-de-performance",
+  "lang": "fr",
+  "translationKey": "speedup-prs-one-evidence-bar",
+  "citations": [
+    {
+      "sourceId": "s1",
+      "label": "Below the Stopwatch (Sehgal, Patel, Panahandeh, Ezzati-Jivan): evidence in agent performance PRs",
+      "url": "https://arxiv.org/html/2611.31460v1",
+      "excerpt": "From 1,343 runtime-performance PRs in the AIDev dataset, Below extracts the mechanism each PR claims and maps it to the kernel and hardware signals that must change if the claim is true. A build agent that never sees the claim rebuilds the code before and after each PR. Below then measures both versions with plain timing runs, hardware counters and LTTng kernel traces. Most claims are not measured: 57.3% of the PRs offer only reasoning or no evidence, and only 31.4% state an effect size. Of 82 analyzed PRs, 32 ran faster, 28 showed no clear change and 22 ran slower."
+    },
+    {
+      "sourceId": "s2",
+      "label": "Below the Stopwatch: claimed-mechanism signals and output changes",
+      "url": "https://arxiv.org/html/2611.31460v1",
+      "excerpt": "The expected signal of the claimed mechanism appeared in 34 PRs (20 in kernel-trace signals alone), and 42 PRs also changed their output."
+    },
+    {
+      "sourceId": "s3",
+      "label": "How Do Coding Agents Optimize Software and Report Performance Validation? (Peng, Calvo, Kalu, Davis): agent vs human PRs",
+      "url": "https://arxiv.org/html/2610.03969v1",
+      "excerpt": "The results show that agentic PRs are merged less often than human-authored PRs (54.4% vs. 73.3%), but the two groups use similar optimization strategies and report validation at comparable rates. Agentic PRs rely more on static reasoning and less on benchmarks (46.1% vs. 57.2%), although benchmark use converges by the end of the study period."
+    },
+    {
+      "sourceId": "s4",
+      "label": "How Do Coding Agents Optimize Software and Report Performance Validation?: quantitative metrics",
+      "url": "https://arxiv.org/html/2610.03969v1",
+      "excerpt": "Across both groups, about half of validated PRs report no quantitative performance metric, and relevant trade-offs are rarely quantified."
+    }
+  ]
+}

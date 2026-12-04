@@ -672,6 +672,32 @@
     "addedOn": "10-09-2026"
   },
   {
+    "id": "agentic-pull-request",
+    "label": {
+      "en": "Agentic pull request",
+      "fr": "Pull request d'agent"
+    },
+    "definition": {
+      "en": "A pull request whose code and description were produced and submitted by a coding agent, with a human at most assigning the task and reviewing the result. Empirical studies treat these pull requests as a population of their own, comparing their merge rate and the evidence they carry with those of human-authored pull requests.",
+      "fr": "Pull request dont le code et la description ont été produits et soumis par un agent de code, un humain se contentant au plus de confier la tâche et de relire le résultat. Les études empiriques en font une population à part, dont elles comparent le taux de merge et les preuves apportées à ceux des pull requests écrites par des humains."
+    },
+    "theme": "agentic-ai",
+    "aliases": [
+      "agentic PR",
+      "agent-authored PR",
+      "agent PR",
+      "PR d'agent"
+    ],
+    "related": [
+      "coding-agents",
+      "review-bandwidth"
+    ],
+    "articles": [
+      "speedup-prs-one-evidence-bar"
+    ],
+    "addedOn": "03-12-2026"
+  },
+  {
     "id": "ai-targeted-cloaking",
     "label": {
       "fr": "Cloaking ciblant les agents IA",
@@ -1375,6 +1401,31 @@
     "addedOn": "31-10-2026"
   },
   {
+    "id": "claimed-mechanism-signal",
+    "label": {
+      "en": "Claimed-mechanism signal",
+      "fr": "Signal du mécanisme invoqué"
+    },
+    "definition": {
+      "en": "The measurable signal that must change if the mechanism a performance claim names is real, such as fewer read() system calls for a claim to stop rereading a file, or fewer cache misses for a claim about memory layout. Measuring that signal before and after the change tests the explanation itself, whereas wall-clock timing can improve for unrelated reasons and says nothing about why.",
+      "fr": "Le signal mesurable qui doit bouger si le mécanisme avancé pour justifier un gain de performance est réel, par exemple moins d'appels système read() quand on promet de ne plus relire un fichier, ou moins de cache misses quand on promet une meilleure disposition en mémoire. Le mesurer avant et après la modification teste l'explication elle-même, alors qu'un chronométrage peut s'améliorer pour une tout autre raison et ne dit rien du pourquoi."
+    },
+    "theme": "evals-quality",
+    "aliases": [
+      "mechanism signal",
+      "expected signal",
+      "mechanism-level verification",
+      "signal attendu du mécanisme"
+    ],
+    "related": [
+      "proxy-metric"
+    ],
+    "articles": [
+      "speedup-prs-one-evidence-bar"
+    ],
+    "addedOn": "03-12-2026"
+  },
+  {
     "id": "clarification-seeking",
     "label": {
       "fr": "Demande de clarification",
@@ -1628,7 +1679,8 @@
       "agent-write-volume-breaks-git-design-assumptions",
       "low-resource-language-scores-do-not-transfer-to-an-unseen-language",
       "system-prompt-persona-shifts-generated-code-security",
-      "claude-code-hooks"
+      "claude-code-hooks",
+      "speedup-prs-one-evidence-bar"
     ],
     "addedOn": "30-05-2026"
   },
@@ -4621,6 +4673,32 @@
     "addedOn": "19-07-2026"
   },
   {
+    "id": "output-equivalence-check",
+    "label": {
+      "en": "Output equivalence check",
+      "fr": "Vérification d'équivalence de sortie"
+    },
+    "definition": {
+      "en": "A check that an optimized build produces the same output as the original on the same inputs, usually by running both and diffing the results. It catches a speed-up obtained by changing behaviour, which no timing run or performance counter reveals, but it only covers the inputs it is run on.",
+      "fr": "Vérification qu'une version optimisée produit la même sortie que l'originale sur les mêmes entrées, en général en lançant les deux et en comparant les résultats avec un diff. Elle repère un gain de vitesse obtenu en changeant le comportement, ce qu'aucun chronométrage ni compteur de performance ne montre, mais elle ne couvre que les entrées sur lesquelles on la lance."
+    },
+    "theme": "evals-quality",
+    "aliases": [
+      "output diff",
+      "behaviour-preserving check",
+      "differential output testing",
+      "diff de sortie"
+    ],
+    "related": [
+      "claimed-mechanism-signal",
+      "token-trajectory-equivalence"
+    ],
+    "articles": [
+      "speedup-prs-one-evidence-bar"
+    ],
+    "addedOn": "03-12-2026"
+  },
+  {
     "id": "p-hacking",
     "label": {
       "fr": "P-hacking",
@@ -5025,7 +5103,8 @@
       "system-prompt-persona-shifts-generated-code-security",
       "ai-rediscovered-vulnerabilities-leak-the-disclosure-window",
       "strict-tool-decoding-is-a-per-model-serving-decision",
-      "frontier-model-factuality-depends-on-what-a-wrong-answer-costs"
+      "frontier-model-factuality-depends-on-what-a-wrong-answer-costs",
+      "speedup-prs-one-evidence-bar"
     ],
     "addedOn": "18-07-2026"
   },
@@ -5727,7 +5806,8 @@
       "code-review-agent"
     ],
     "articles": [
-      "agent-coding-gains-stop-at-the-review-queue"
+      "agent-coding-gains-stop-at-the-review-queue",
+      "speedup-prs-one-evidence-bar"
     ],
     "addedOn": "13-10-2026"
   },
