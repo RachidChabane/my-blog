@@ -16,13 +16,13 @@ essay:  research ──▶ select ──▶ argue ──▶ draft (FR+EN) ──
 radar:  research ──▶ draft (FR+EN) ──▶ publish
 ```
 
-| Task       | Sessions (nothing to repair)                          | Done by the engine                                   |
-| ---------- | ----------------------------------------------------- | ---------------------------------------------------- |
-| `research` | 1 author                                              | validates `candidates.json`                          |
-| `select`   | 1 author                                              | semantic dedup, validates `brief.md`                 |
-| `argue`    | 2 judges (argument, source independence)              | builds each judge's payload, runs the two gates      |
-| `draft`    | 1 author + 4 judges (evidence, editorial, reader ×2)  | structural checks, the gates of `invariants.yaml`    |
-| `publish`  | 1 concept-extraction session (essay), none (radar)    | publishes both languages or neither, commits         |
+| Task       | Sessions (nothing to repair)                         | Done by the engine                                |
+| ---------- | ---------------------------------------------------- | ------------------------------------------------- |
+| `research` | 1 author                                             | validates `candidates.json`                       |
+| `select`   | 1 author                                             | semantic dedup, validates `brief.md`              |
+| `argue`    | 2 judges (argument, source independence)             | builds each judge's payload, runs the two gates   |
+| `draft`    | 1 author + 4 judges (evidence, editorial, reader ×2) | structural checks, the gates of `invariants.yaml` |
+| `publish`  | 1 concept-extraction session (essay), none (radar)   | publishes both languages or neither, commits      |
 
 - **One session = one prompt.** The builders live in [`prompts/`](./prompts) and
   [`radar/prompts.py`](./radar/prompts.py); the stage programs in
