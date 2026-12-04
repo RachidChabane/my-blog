@@ -1,14 +1,14 @@
-"""Publish stage -- the deterministic, bilingual-or-nothing publish the agent shells out to.
+"""Publish stage -- the deterministic, bilingual-or-nothing publish the engine runs.
 
 Stage 6 (writing-flow.md section 6, FR-B5/FR-G*). Projects the approved + gated FR and
 EN drafts into full published-article files matching ``src/content/schemas.ts``
 ``articleFrontmatterSchema``, validates BOTH, then writes BOTH or NEITHER, appends the
 evergreen topic memory, and emits a run-local manifest.
 
-PUSH IS NOT THIS MODULE'S JOB (plan section 0.4 / R-push). cpe drives the commit
-(``git add -A && git commit`` on ``main``; ``branch_per_task: false``) -- that RECORDS the
-durable FR + EN publish locally, no manual step (D-002). But cpe does NOT ``git push`` in
-this slate, and CF Pages auto-deploy (D-005) + the reindex workflow
+PUSH IS NOT THIS MODULE'S JOB (plan section 0.4 / R-push). The engine commits the files
+the publish task changed (``pipeline/engine/driver.py``) -- that RECORDS the durable
+FR + EN publish locally, no manual step (D-002). Nothing here pushes, and CF Pages
+auto-deploy (D-005) + the reindex workflow
 (``.github/workflows/reindex.yml`` ``on.push``) fire only when the remote RECEIVES a push.
 So the push that actually fires the build + avatar reindex is the scheduled runner's job
 (task 28) or an explicit owner handoff. This module NEVER shells out to git / pnpm /
@@ -17,10 +17,10 @@ wrangler; ``reindex.changed_slugs`` in the manifest is an informational event re
 [MEM: reindex-contract]. The publish push triggers BOTH CF Pages and the reindex
 wrangler deploy; the single index-deploy owner is picked at deploy-wiring time (R-doubledeploy).
 
-Run-dir contract (pipeline/README.md): the agent runs with cwd = run_dir (gitignored)
-INSIDE the repo; repo files are addressed via the absolute ``repo_root``. The articles +
-the topic-memory store are durable repo files OUTSIDE the run-dir, so ``git add -A`` stages
-them under the publish commit; the manifest stays in the gitignored run-dir.
+Run-dir contract (pipeline/README.md): the run dir is gitignored and INSIDE the repo;
+repo files are addressed via the absolute ``repo_root``. The articles + the topic-memory
+store are durable repo files OUTSIDE the run-dir, committed by the engine; the manifest
+stays in the gitignored run-dir.
 """
 from __future__ import annotations
 

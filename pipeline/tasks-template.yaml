@@ -9,9 +9,9 @@
 # neither (NFR-11). A blocked argue or draft falls back to the next topic
 # (pipeline/gate/fallback.py).
 #
-# The file is a claude-plan-execute v2 slate (pipeline/runner.py validates it with cpe's
-# schema and reads cpe's state file), so model, effort and time caps are not set here:
-# pipeline/config.py carries them.
+# The file follows the claude-plan-execute v2 slate schema (pipeline/runner.py validates
+# it with that schema; nothing else of cpe reads it). Model, effort and time caps live
+# in pipeline/config.py.
 version: 2
 defaults:
   plans_dir: plans # relative to the run dir

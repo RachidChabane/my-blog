@@ -32,6 +32,7 @@ LIMIT_MAX_WAITS = 4
 
 # cpe's own short retries for transient API rate limits (60s, then 120s).
 TRANSIENT_RATE_LIMIT_RETRIES = 2
+EXIT_OK = 0
 
 
 @dataclass(frozen=True)
@@ -89,28 +90,26 @@ class TmuxSessionRunner:
 
         request.usage_path.parent.mkdir(parents=True, exist_ok=True)
         for _ in range(LIMIT_MAX_WAITS + 1):
-            reset_at: str | None = None
-            try:
-                code, text = cpe_claude.run_claude(
-                    request.prompt,
-                    model=self.config.model,
-                    effort=self.config.effort,
-                    max_turns=0,  # print-backend knob; the tmux backend ignores it
-                    timeout_minutes=self.config.max_minutes_per_session,
-                    skip_permissions=self.config.skip_permissions,
-                    verbose=False,
-                    max_rate_limit_retries=TRANSIENT_RATE_LIMIT_RETRIES,
-                    usage_jsonl_path=request.usage_path,
-                    phase=request.label,
-                    backend=TMUX_BACKEND,
-                    cwd=request.cwd,
-                )
-                limited = bool(cpe_claude._last_run("rate_limited", False))
-            except cpe_claude.ClaudeUsageLimitError as exc:
-                code, text, limited, reset_at = 1, "", True, exc.reset_at
+            code, text = cpe_claude.run_claude(
+                request.prompt,
+                model=self.config.model,
+                effort=self.config.effort,
+                max_turns=0,  # print-backend knob; the tmux backend ignores it
+                timeout_minutes=self.config.max_minutes_per_session,
+                skip_permissions=self.config.skip_permissions,
+                verbose=False,
+                max_rate_limit_retries=TRANSIENT_RATE_LIMIT_RETRIES,
+                usage_jsonl_path=request.usage_path,
+                phase=request.label,
+                backend=TMUX_BACKEND,
+                cwd=request.cwd,
+            )
+            # A session stopped by the subscription limit ends without its completion
+            # marker, and the limit notice is the last thing it said.
+            limited = code != EXIT_OK and bool(cpe_claude._USAGE_LIMIT_PATTERN.search(text))
             if not limited:
-                return SessionResult(completed=code == 0, text=text)
-            wait = limit_wait_seconds(reset_at, now=self._clock())
+                return SessionResult(completed=code == EXIT_OK, text=text)
+            wait = limit_wait_seconds(cpe_claude._parse_reset_at(text), now=self._clock())
             print(
                 f"  [{request.label}] subscription limit hit; waiting {wait / 60:.0f} min",
                 flush=True,

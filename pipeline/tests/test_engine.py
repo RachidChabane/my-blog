@@ -19,7 +19,7 @@ import yaml
 from pipeline.config import PipelineConfig, ensure_cpe_importable
 from pipeline.engine import essay
 from pipeline.engine.checks import Gate, load_gates, run_gate, run_module
-from pipeline.engine.driver import DirectDriver, commit_paths
+from pipeline.engine.driver import DirectDriver, changed_files, commit_files
 from pipeline.engine.judges import JUDGED_LEDGER_NAME, Judge, run_stale_judges
 from pipeline.engine.session import (
     LIMIT_MAX_WAITS,
@@ -105,24 +105,22 @@ def test_limit_wait_runs_to_the_reset_plus_margin_and_is_clamped():
     assert limit_wait_seconds("2026-12-06T12:00:00+00:00", now=now) == 6 * 3600  # far: ceiling
 
 
-def _patch_cpe(monkeypatch, outcomes: list[tuple[int, bool]]) -> list[dict]:
-    """Make cpe's transport return ``(exit_code, rate_limited)`` per call, in order."""
+_LIMIT_NOTICE = "You've hit your session limit - resets 7pm (Europe/Paris)"
+
+
+def _patch_cpe(monkeypatch, outcomes: list[tuple[int, str]]) -> list[dict]:
+    """Make cpe's transport return ``(exit_code, last_text)`` per call, in order."""
     ensure_cpe_importable()
     from claude_plan_execute import claude as cpe_claude
 
     calls: list[dict] = []
-    state = {"limited": False}
 
     def fake_run_claude(prompt, **kwargs):
-        code, limited = outcomes[min(len(calls), len(outcomes) - 1)]
+        outcome = outcomes[min(len(calls), len(outcomes) - 1)]
         calls.append({"prompt": prompt, **kwargs})
-        state["limited"] = limited
-        return code, "reply"
+        return outcome
 
     monkeypatch.setattr(cpe_claude, "run_claude", fake_run_claude)
-    monkeypatch.setattr(
-        cpe_claude, "_last_run", lambda name, default=None: state["limited"]
-    )
     return calls
 
 
@@ -133,7 +131,7 @@ def _request(tmp_path) -> SessionRequest:
 
 
 def test_tmux_runner_passes_model_cwd_ledger_and_label(config, tmp_path, monkeypatch):
-    calls = _patch_cpe(monkeypatch, [(0, False)])
+    calls = _patch_cpe(monkeypatch, [(0, "done")])
     result = TmuxSessionRunner(config).run(_request(tmp_path))
     assert result.completed
     assert len(calls) == 1
@@ -145,17 +143,24 @@ def test_tmux_runner_passes_model_cwd_ledger_and_label(config, tmp_path, monkeyp
 
 
 def test_tmux_runner_waits_out_a_subscription_limit_then_retries(config, tmp_path, monkeypatch):
-    calls = _patch_cpe(monkeypatch, [(1, True), (0, False)])
+    calls = _patch_cpe(monkeypatch, [(1, _LIMIT_NOTICE), (0, "done")])
     slept: list[float] = []
-    runner = TmuxSessionRunner(
-        config, sleep=slept.append, clock=lambda: datetime(2026, 12, 4, tzinfo=UTC)
-    )
+    now = datetime(2026, 12, 4, 17, 0, tzinfo=UTC)  # 18:00 in Paris
+    runner = TmuxSessionRunner(config, sleep=slept.append, clock=lambda: now)
     assert runner.run(_request(tmp_path)).completed
-    assert len(calls) == 2 and slept == [30 * 60]
+    assert len(calls) == 2
+    assert slept == [62 * 60]  # until the 19:00 Paris reset, plus the margin
+
+
+def test_tmux_runner_does_not_wait_on_an_ordinary_failure(config, tmp_path, monkeypatch):
+    calls = _patch_cpe(monkeypatch, [(1, "error 1429 while fetching a page")])
+    slept: list[float] = []
+    result = TmuxSessionRunner(config, sleep=slept.append).run(_request(tmp_path))
+    assert not result.completed and len(calls) == 1 and slept == []
 
 
 def test_tmux_runner_gives_up_after_the_wait_budget(config, tmp_path, monkeypatch):
-    calls = _patch_cpe(monkeypatch, [(1, True)])
+    calls = _patch_cpe(monkeypatch, [(1, _LIMIT_NOTICE)])
     slept: list[float] = []
     runner = TmuxSessionRunner(
         config, sleep=slept.append, clock=lambda: datetime(2026, 12, 4, tzinfo=UTC)
@@ -316,23 +321,26 @@ def git_repo(config):
     return repo
 
 
-def test_commit_paths_commits_only_the_named_paths(git_repo):
+def test_changed_files_lists_modified_and_untracked_under_the_paths_only(git_repo):
     _write(git_repo / "src" / "content" / "a.md", "article")
     _write(git_repo / "scratch.txt", "not content")
-    assert commit_paths(git_repo, ("src/content", "pipeline/memory"), "content(publish): x")
-    assert _git(git_repo, "show", "--stat", "--format=%s", "HEAD").split()[0] == "content(publish):"
-    assert "src/content/a.md" in _git(git_repo, "show", "--name-only", "--format=", "HEAD")
-    assert "scratch.txt" in _git(git_repo, "status", "--short")  # left alone, uncommitted
+    assert changed_files(git_repo, ("src/content", "pipeline/memory")) == {"src/content/a.md"}
 
 
-def test_commit_paths_makes_no_commit_when_nothing_changed(git_repo):
+def test_commit_files_commits_exactly_the_files_given(git_repo):
+    _write(git_repo / "src" / "content" / "a.md", "article")
+    _write(git_repo / "src" / "content" / "b.md", "someone else's draft")
+    assert commit_files(git_repo, {"src/content/a.md"}, "content(publish): x")
+    assert _git(git_repo, "show", "--name-only", "--format=", "HEAD").split() == [
+        "src/content/a.md"
+    ]
+    assert "src/content/b.md" in _git(git_repo, "status", "--short", "-uall")
     before = _git(git_repo, "rev-parse", "HEAD")
-    assert not commit_paths(git_repo, ("src/content",), "content(publish): x")
+    assert not commit_files(git_repo, set(), "content(publish): x")
     assert _git(git_repo, "rev-parse", "HEAD") == before
 
 
-def test_driver_commits_the_publish_task_with_the_slate_message(config, git_repo):
-    slate = assemble_slate("run-d4", config)
+def _publishing_programs(config) -> dict:
     programs = _programs([])
 
     def publish(ctx: StageContext) -> StageOutcome:
@@ -340,10 +348,39 @@ def test_driver_commits_the_publish_task_with_the_slate_message(config, git_repo
         return StageOutcome.done()
 
     programs["publish"] = publish
+    return programs
+
+
+def test_driver_commits_what_publish_wrote_and_leaves_earlier_edits_alone(config, git_repo):
+    """An edit the owner had in progress under src/content is not swept into the commit."""
+    _write(git_repo / "src" / "content" / "journal" / "wip.md", "owner draft")
+    slate = assemble_slate("run-d4", config)
     DirectDriver(
-        config, programs, commit={"publish": ("src/content",)}, sessions=ScriptedSessions()
+        config,
+        _publishing_programs(config),
+        commit={"publish": ("src/content",)},
+        sessions=ScriptedSessions(),
     ).run_slate(slate, resume=False)
     assert _git(git_repo, "log", "-1", "--format=%s").strip() == "content(publish): FR + EN article"
+    assert _git(git_repo, "show", "--name-only", "--format=", "HEAD").split() == [
+        "src/content/articles/x.en.md"
+    ]
+    assert "src/content/journal/wip.md" in _git(git_repo, "status", "--short", "-uall")
+
+
+def test_driver_blocks_the_task_when_its_program_or_commit_raises(config):
+    """No git repository here, so the commit fails: the task blocks, the run does not crash."""
+    slate = assemble_slate("run-d5", config)
+    result = DirectDriver(
+        config,
+        _publishing_programs(config),
+        commit={"publish": ("src/content",)},
+        sessions=ScriptedSessions(),
+    ).run_slate(slate, resume=False)
+    assert not result.complete
+    state = json.loads((slate.plans_dir / "state.json").read_text())
+    assert state["tasks"]["publish"]["status"] == "blocked"
+    assert "CalledProcessError" in state["tasks"]["publish"]["block_reason"]
 
 
 # --------------------------------------------------------------------------- essay programs

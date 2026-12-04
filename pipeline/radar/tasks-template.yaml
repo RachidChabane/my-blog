@@ -5,7 +5,7 @@
 # pipeline/radar/program.py holds each task's stage program; this file names the tasks,
 # their order and the publish commit message. The radar's blocking checks live in
 # `pipeline.radar.stages` (`check` at draft time, `publish` refuses an entry without two
-# clean reader verdicts), so no task names a gate. A claude-plan-execute v2 slate, like
+# clean reader verdicts), so no task names a gate. Same schema as
 # pipeline/tasks-template.yaml.
 version: 2
 defaults:

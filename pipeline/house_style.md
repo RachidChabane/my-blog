@@ -1,8 +1,8 @@
 # House style
 
-How every article and radar brief on this blog is written. cpe injects this file as the
-`persona_file` into every sub-phase prompt, so it governs the plan, the draft, the review
-and the revisions. The deterministic voice rules (`pipeline/voice/rules.py`) and the
+How every article and radar brief on this blog is written. The author, revise and
+reader-judge prompts name this file, so it governs the draft, its revisions and how they
+are judged. The deterministic voice rules (`pipeline/voice/rules.py`) and the
 reader judge (`pipeline/voice/judge.py`) check the result against it.
 
 ## 1. Voice

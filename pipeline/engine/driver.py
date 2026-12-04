@@ -24,19 +24,26 @@ EXIT_OK = 0
 EXIT_INCOMPLETE = 1
 
 
-def commit_paths(repo_root: Path, paths: tuple[str, ...], message: str) -> bool:
-    """Commit what changed under ``paths`` (and nothing else). True when a commit was made."""
-    existing = [path for path in paths if (repo_root / path).exists()]
-    if not existing:
+def changed_files(repo_root: Path, paths: tuple[str, ...]) -> set[str]:
+    """Repo-relative files under ``paths`` that differ from HEAD (modified or untracked)."""
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "-z", "--untracked-files=all", "--", *paths],
+        cwd=str(repo_root),
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return {entry[3:] for entry in status.split("\0") if entry}
+
+
+def commit_files(repo_root: Path, files: set[str], message: str) -> bool:
+    """Commit exactly ``files`` (and nothing else). True when a commit was made."""
+    if not files:
         return False
-    subprocess.run(["git", "add", "--", *existing], cwd=str(repo_root), check=True)
-    staged = subprocess.run(
-        ["git", "diff", "--cached", "--quiet", "--", *existing], cwd=str(repo_root)
-    )
-    if staged.returncode == 0:
-        return False
+    ordered = sorted(files)
+    subprocess.run(["git", "add", "--", *ordered], cwd=str(repo_root), check=True)
     subprocess.run(
-        ["git", "commit", "-m", message, "--", *existing], cwd=str(repo_root), check=True
+        ["git", "commit", "-m", message, "--", *ordered], cwd=str(repo_root), check=True
     )
     return True
 
@@ -81,6 +88,28 @@ class DirectDriver:
         task_id = str(task["id"])
         print(f"--- {task_id} ---", flush=True)
         state.set_status(task_id, STATUS_RUNNING)
+        try:
+            outcome = self._run_program(slate, task)
+        except Exception as exc:  # noqa: BLE001 -- a crash blocks the task, the run reports it
+            outcome = StageOutcome.blocked(f"{type(exc).__name__}: {exc}")
+        if not outcome.ok:
+            print(f"  {task_id} BLOCKED\n{outcome.reason}", flush=True)
+            state.set_status(task_id, STATUS_BLOCKED, block_reason=outcome.reason)
+            return outcome
+        state.set_status(task_id, STATUS_DONE)
+        print(f"  {task_id} done", flush=True)
+        return outcome
+
+    def _run_program(self, slate: AssembledSlate, task: dict) -> StageOutcome:
+        """Run the task's program, then commit the files it changed under its commit paths.
+
+        Files already modified before the task ran belong to someone else and stay out of
+        the commit.
+        """
+        task_id = str(task["id"])
+        repo_root = self.config.repo_root
+        paths = self.commit.get(task_id, ())
+        before = changed_files(repo_root, paths) if paths else set()
         ctx = StageContext(
             config=self.config,
             run_dir=slate.run_dir,
@@ -89,16 +118,10 @@ class DirectDriver:
             gate_names=list(task.get("gates_extra") or []),
         )
         outcome = self.programs[task_id](ctx)
-        if not outcome.ok:
-            print(f"  {task_id} BLOCKED\n{outcome.reason}", flush=True)
-            state.set_status(task_id, STATUS_BLOCKED, block_reason=outcome.reason)
-            return outcome
-        paths = self.commit.get(task_id)
-        if paths:
-            commit_paths(self.config.repo_root, paths, str(task["commit_message"]))
-        state.set_status(task_id, STATUS_DONE)
-        print(f"  {task_id} done", flush=True)
+        if outcome.ok and paths:
+            mine = changed_files(repo_root, paths) - before
+            commit_files(repo_root, mine, str(task["commit_message"]))
         return outcome
 
 
-__all__ = ["DirectDriver", "commit_paths"]
+__all__ = ["DirectDriver", "changed_files", "commit_files"]
