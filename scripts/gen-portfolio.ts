@@ -323,6 +323,129 @@ export const PORTFOLIO_PROJECTS: PortfolioEntry[] = [
     },
   },
 
+  // ── 3c. Soufflerie ────────────────────────────────────────────────────────
+  // Code name only: no repository link and no other product name. Notely, the
+  // product in the trial and in the screenshots, is fictional.
+  {
+    translationKey: 'soufflerie',
+    stack: ['Synthetic users', 'Real browser', 'LLM', 'CLI', 'CI gate'],
+    status: { en: 'active', fr: 'actif' },
+    links: [],
+    publishState: 'published',
+    en: {
+      slug: 'soufflerie',
+      name: 'Soufflerie: A Wind Tunnel of Synthetic Users for Web Products',
+      summary:
+        'A wind tunnel for web products: a population of synthetic users who use a product ' +
+        'the way newcomers would, in a real browser and over several days, before the real ' +
+        'ones arrive. Soufflerie is a code name.',
+      body:
+        'Soufflerie is a code name, French for wind tunnel. This page is dated 5 December ' +
+        '2026, and on that date the software exists and runs. Software factories now ship ' +
+        'features faster than anyone can check whether real people can use them. Tests say ' +
+        'the code works. They do not say that a person understands the page, finds the ' +
+        'button, or comes back next week. Soufflerie puts a population of synthetic users in ' +
+        'front of a web product before the real ones arrive.\n\nEach synthetic person knows ' +
+        'only what a real newcomer would know: the hook that brought them, an ad line or a ' +
+        "friend's sentence, and their own situation. Nobody tells them where to click. They " +
+        'see the product through a real browser, at their own screen size, and act on what ' +
+        'they see. People are drawn from a described population, by trade, age, device, ' +
+        'network quality, ease with technology, disabilities such as low vision or ' +
+        'keyboard-only use, and time available, and the same draw can be replayed. Every ' +
+        'person has patience that waiting, errors and confusion use up. When it runs out ' +
+        'they close the tab, whatever the model driving them would like to do. Many never go ' +
+        'in at all because the hook does not speak to them, and that is a result too. The ' +
+        'engine enforces the mechanical constraints itself: a slow network is slow, a phone ' +
+        "has a phone's screen and a touch keyboard, a slow reader takes the time to read.\n\nA " +
+        'study lasts several days. Between visits people forget part of what they learned, ' +
+        "may receive the product's e-mails, and decide whether to come back, and on a return " +
+        'visit the tool measures how long they take to find their place again. What one ' +
+        'person tells a friend after a visit becomes the only thing the next cohort knows of ' +
+        'the product, while a comparison group arrives without it.\n\nA study produces problems ' +
+        'ranked by who they hit and how often, each backed by sessions that can be replayed ' +
+        'step by step with what the person saw, thought and said. It also shows who stayed ' +
+        'and who left, by segment, and keeps a decision record of what to fix, what to keep ' +
+        'and what to check again. A release can be gated on a study. Results are counts and ' +
+        'ranks. Rates appear only once the synthetic population has been calibrated against ' +
+        "the product's real usage data.\n\nThe limits sit on the network, where a model cannot " +
+        "argue: a study stays on the product's own site, on allowed pages, with forbidden " +
+        'actions such as deleting or paying blocked, costly actions capped, and a budget ' +
+        'that stops the spending. A site can be tested only by someone who proved they own ' +
+        'it, and the synthetic visitors identify themselves.\n\nSoufflerie is made of a control ' +
+        'plane that schedules the study, runners that play the visits with a browser and a ' +
+        "model on the user's machine or in the cloud, one cockpit to set up studies and read " +
+        'results, a command line and a CI gate, and extension points for models, browsers, ' +
+        'access methods, data connectors and ticket trackers.\n\nThe first real trial ran on ' +
+        'Notely, a fictional note-taking product, with personas played by a real model. ' +
+        'Sixteen people were given the hook "Ask your notes anything", and 0 of 16 went to ' +
+        'look. With the hook rewritten for students, 6 of 16 went in, and 0 of those 6 got ' +
+        'what they came for. Five findings came out, among them an answer that only repeated ' +
+        'the question, and a "Delete my notes" button sitting next to "Ask" that made four ' +
+        'of the six hesitate. No test written in advance was looking for these. The ' +
+        'screenshots on this page show the cockpit on separate, fictional example data.',
+    },
+    fr: {
+      slug: 'soufflerie-fr',
+      name: "Soufflerie : une soufflerie d'utilisateurs synthétiques pour les produits web",
+      summary:
+        "Une soufflerie pour les produits web : une population d'utilisateurs synthétiques " +
+        'qui utilisent un produit comme le feraient des nouveaux venus, dans un vrai ' +
+        "navigateur et sur plusieurs jours, avant l'arrivée des vrais. Soufflerie est un nom " +
+        'de code.',
+      body:
+        'Soufflerie est un nom de code. Cette page est datée du 5 décembre 2026, et à cette ' +
+        'date le logiciel existe et tourne. Les fabriques logicielles livrent désormais des ' +
+        'fonctionnalités plus vite que personne ne peut vérifier si de vraies personnes ' +
+        "arrivent à s'en servir. Les tests disent que le code marche. Ils ne disent pas " +
+        "qu'une personne comprend la page, trouve le bouton ou revient la semaine suivante. " +
+        "Soufflerie place une population d'utilisateurs synthétiques devant un produit web " +
+        "avant l'arrivée des vrais.\n\nChaque personne synthétique ne sait que ce que saurait " +
+        "un vrai nouveau venu : l'accroche qui l'a amenée, une ligne de publicité ou la " +
+        "phrase d'un ami, et sa propre situation. Personne ne lui dit où cliquer. Elle voit " +
+        "le produit dans un vrai navigateur, à la taille de son écran, et agit sur ce qu'elle " +
+        'voit. Les personnes sont tirées dans une population décrite, par métier, âge, ' +
+        'appareil, qualité du réseau, aisance avec la technologie, handicaps comme la basse ' +
+        'vision ou la navigation au clavier seul, et temps disponible, et le même tirage ' +
+        "peut être rejoué. Chaque personne a une patience que l'attente, les erreurs et la " +
+        "confusion consomment. Quand elle est épuisée, la personne ferme l'onglet, quoi que " +
+        "veuille faire le modèle qui la pilote. Beaucoup n'entrent jamais parce que " +
+        "l'accroche ne leur parle pas, et c'est aussi un résultat. Le moteur applique " +
+        'lui-même les contraintes mécaniques : un réseau lent est lent, un téléphone a un ' +
+        'écran de téléphone et un clavier tactile, un lecteur lent prend le temps de lire.\n\n' +
+        'Une étude dure plusieurs jours. Entre deux visites, les personnes oublient une ' +
+        "partie de ce qu'elles ont appris, peuvent recevoir les e-mails du produit et " +
+        "décident de revenir ou non, et au retour l'outil mesure le temps qu'elles mettent à " +
+        "retrouver leurs repères. Ce qu'une personne dit à un ami après sa visite devient la " +
+        "seule chose que la cohorte suivante sait du produit, tandis qu'un groupe de " +
+        'comparaison arrive sans cela.\n\nUne étude produit des problèmes classés selon qui ils ' +
+        'touchent et à quelle fréquence, chacun appuyé par des sessions rejouables pas à pas ' +
+        'avec ce que la personne a vu, pensé et dit. Elle montre aussi qui est resté et qui ' +
+        'est parti, par segment, et tient un registre de décisions : quoi corriger, quoi ' +
+        'garder, quoi revérifier. Une release peut être conditionnée à une étude. Les ' +
+        "résultats sont des comptes et des rangs. Les taux n'apparaissent qu'une fois la " +
+        "population synthétique calibrée sur les données d'usage réelles du produit.\n\nLes " +
+        'limites sont posées sur le réseau, là où un modèle ne peut pas argumenter : une ' +
+        'étude reste sur le site du produit, sur les pages autorisées, avec les actions ' +
+        'interdites comme supprimer ou payer bloquées, les actions coûteuses plafonnées, et ' +
+        "un budget qui arrête la dépense. Un site ne peut être testé que par quelqu'un qui a " +
+        "prouvé qu'il en est propriétaire, et les visiteurs synthétiques s'identifient.\n\n" +
+        "Soufflerie se compose d'un plan de contrôle qui planifie l'étude, de runners qui " +
+        "jouent les visites avec un navigateur et un modèle sur la machine de l'utilisateur " +
+        "ou dans le cloud, d'un cockpit pour configurer les études et lire les résultats, " +
+        "d'une ligne de commande et d'une porte de CI, et de points d'extension pour les " +
+        "modèles, les navigateurs, les méthodes d'accès, les connecteurs de données et les " +
+        'outils de tickets.\n\nLe premier vrai essai a porté sur Notely, un produit fictif de ' +
+        'prise de notes, avec des personas joués par un vrai modèle. Seize personnes ont ' +
+        "reçu l'accroche « Ask your notes anything », et 0 sur 16 est allée voir. Avec " +
+        "l'accroche réécrite pour les étudiants, 6 sur 16 sont entrées, et 0 de ces 6 n'a " +
+        "obtenu ce qu'elle venait chercher. Cinq constats en sont sortis, dont une réponse " +
+        'qui ne faisait que répéter la question, et un bouton « Delete my notes » placé à ' +
+        "côté de « Ask » qui a fait hésiter quatre des six. Aucun test écrit à l'avance ne " +
+        "cherchait cela. Les captures d'écran de cette page montrent le cockpit sur des " +
+        "données d'exemple distinctes et fictives.",
+    },
+  },
+
   // ── 4. Claude Plan Execute ────────────────────────────────────────────────
   {
     translationKey: 'claude-plan-execute',

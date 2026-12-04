@@ -800,6 +800,7 @@ export interface ProjectCardVM {
 export const PROJECT_ORDER = [
   'sterna-ai-platform',
   'agent-factory',
+  'soufflerie',
   'claude-plan-execute',
   'shallnot',
   'musthold',

@@ -1077,5 +1077,186 @@
         }
       ]
     }
+  },
+  "soufflerie": {
+    "year": "2026",
+    "en": {
+      "highlights": [
+        "Each synthetic person knows only the hook that brought them and their own situation. Nobody tells them where to click, and they act on what a real browser shows them at their own screen size",
+        "People are drawn from a described population: trade, age, device, network quality, ease with technology, disabilities, time available. The same draw can be replayed",
+        "Patience is a budget that waiting, errors and confusion use up. When it runs out the person closes the tab, whatever the model driving them would like to do",
+        "The engine enforces a slow network, a phone's screen and touch keyboard, and a slow reader's reading time",
+        "A study lasts several days. Between visits people forget part of what they learned, and on return the tool measures how long they take to find their place again",
+        "What one person tells a friend after a visit is all the next cohort knows of the product. A comparison group arrives without it",
+        "Problems come out ranked by who they hit and how often, as counts, each backed by sessions replayable step by step. Rates appear only after calibration against the product's real usage data",
+        "Limits are enforced on the network: the product's own site, allowed pages, forbidden actions blocked, costly actions capped, a budget that stops the spending, and proof of ownership before any test",
+        "First real trial on the fictional product Notely, personas played by a real model: 0 of 16 went in on the first hook, 6 of 16 on the rewritten one, and 0 of those 6 got what they came for"
+      ],
+      "metrics": [
+        { "value": "16", "label": "synthetic people in the first real trial" },
+        {
+          "value": "6",
+          "label": "went in once the hook was rewritten, 0 before"
+        },
+        {
+          "value": "5",
+          "label": "findings no test written in advance was looking for"
+        }
+      ],
+      "architecture": {
+        "caption": "From a described population to a decision record",
+        "layers": [
+          {
+            "label": "Operator",
+            "nodes": ["cockpit", "command line", "CI gate"]
+          },
+          { "label": "Control plane", "nodes": ["study schedule"] },
+          {
+            "label": "Runners",
+            "nodes": ["browser", "model", "user's machine or cloud"]
+          },
+          {
+            "label": "Network limits",
+            "nodes": [
+              "allowed pages",
+              "blocked actions",
+              "capped actions",
+              "spending budget",
+              "proof of ownership"
+            ]
+          },
+          {
+            "label": "Extension points",
+            "nodes": [
+              "models",
+              "browsers",
+              "access methods",
+              "data connectors",
+              "ticket trackers"
+            ]
+          },
+          {
+            "label": "Results",
+            "nodes": [
+              "ranked findings",
+              "replayable sessions",
+              "segments",
+              "decision record"
+            ]
+          }
+        ]
+      },
+      "gallery": [
+        {
+          "src": "/work/soufflerie/live.png",
+          "alt": "The Live tunnel page of the cockpit on fictional example data: twelve personas using the fictional product Notely, each card with the person's trade and device, what they just said and a patience bar",
+          "caption": "Live tunnel: twelve synthetic people on the fictional product Notely, with what each one says and the patience they have left (example data)"
+        },
+        {
+          "src": "/work/soufflerie/replay.png",
+          "alt": "The replay of one session on fictional example data: a phone frame showing the Notely home page, a patience bar, and a timeline of nine steps from opening the home page to leaving during sign-up",
+          "caption": "Replay: one session step by step, with what the person saw at their screen size and what they said (example data)"
+        },
+        {
+          "src": "/work/soufflerie/findings.png",
+          "alt": "The Findings page on fictional example data: a table of problems with the page concerned, who is hit, how often as counts such as 11 of 14, and a severity",
+          "caption": "Findings: problems ranked by who they hit and how often, as counts, each with a session to watch (example data)"
+        }
+      ]
+    },
+    "fr": {
+      "highlights": [
+        "Chaque personne synthétique ne connaît que l'accroche qui l'a amenée et sa propre situation. Personne ne lui dit où cliquer, et elle agit sur ce qu'un vrai navigateur lui montre à la taille de son écran",
+        "Les personnes sont tirées dans une population décrite : métier, âge, appareil, qualité du réseau, aisance avec la technologie, handicaps, temps disponible. Le même tirage peut être rejoué",
+        "La patience est un budget que l'attente, les erreurs et la confusion consomment. Quand il est épuisé, la personne ferme l'onglet, quoi que veuille faire le modèle qui la pilote",
+        "Le moteur applique lui-même le réseau lent, l'écran et le clavier tactile du téléphone, et le temps de lecture d'un lecteur lent",
+        "Une étude dure plusieurs jours. Entre deux visites, les personnes oublient une partie de ce qu'elles ont appris, et au retour l'outil mesure le temps qu'elles mettent à retrouver leurs repères",
+        "Ce qu'une personne dit à un ami après sa visite est tout ce que la cohorte suivante sait du produit. Un groupe de comparaison arrive sans cela",
+        "Les problèmes sortent classés selon qui ils touchent et à quelle fréquence, en comptes, chacun appuyé par des sessions rejouables pas à pas. Les taux n'apparaissent qu'après calibration sur les données d'usage réelles du produit",
+        "Les limites sont appliquées sur le réseau : le site du produit, les pages autorisées, les actions interdites bloquées, les actions coûteuses plafonnées, un budget qui arrête la dépense, et une preuve de propriété avant tout test",
+        "Premier vrai essai sur le produit fictif Notely, personas joués par un vrai modèle : 0 sur 16 est entrée avec la première accroche, 6 sur 16 avec l'accroche réécrite, et 0 de ces 6 n'a obtenu ce qu'elle venait chercher"
+      ],
+      "metrics": [
+        {
+          "value": "16",
+          "label": "personnes synthétiques dans le premier vrai essai"
+        },
+        {
+          "value": "6",
+          "label": "sont entrées une fois l'accroche réécrite, 0 avant"
+        },
+        {
+          "value": "5",
+          "label": "constats qu'aucun test écrit à l'avance ne cherchait"
+        }
+      ],
+      "architecture": {
+        "caption": "D'une population décrite à un registre de décisions",
+        "layers": [
+          {
+            "label": "Opérateur",
+            "nodes": ["cockpit", "ligne de commande", "porte de CI"]
+          },
+          {
+            "label": "Plan de contrôle",
+            "nodes": ["planification de l'étude"]
+          },
+          {
+            "label": "Runners",
+            "nodes": [
+              "navigateur",
+              "modèle",
+              "machine de l'utilisateur ou cloud"
+            ]
+          },
+          {
+            "label": "Limites réseau",
+            "nodes": [
+              "pages autorisées",
+              "actions bloquées",
+              "actions plafonnées",
+              "budget de dépense",
+              "preuve de propriété"
+            ]
+          },
+          {
+            "label": "Points d'extension",
+            "nodes": [
+              "modèles",
+              "navigateurs",
+              "méthodes d'accès",
+              "connecteurs de données",
+              "outils de tickets"
+            ]
+          },
+          {
+            "label": "Résultats",
+            "nodes": [
+              "constats classés",
+              "sessions rejouables",
+              "segments",
+              "registre de décisions"
+            ]
+          }
+        ]
+      },
+      "gallery": [
+        {
+          "src": "/work/soufflerie/live.png",
+          "alt": "La page Live tunnel du cockpit sur des données d'exemple fictives : douze personas utilisent le produit fictif Notely, chaque carte indiquant le métier et l'appareil de la personne, ce qu'elle vient de dire et une barre de patience",
+          "caption": "Live tunnel : douze personnes synthétiques sur le produit fictif Notely, avec ce que chacune dit et la patience qui lui reste (données d'exemple)"
+        },
+        {
+          "src": "/work/soufflerie/replay.png",
+          "alt": "Le replay d'une session sur des données d'exemple fictives : un cadre de téléphone montrant la page d'accueil de Notely, une barre de patience, et une chronologie de neuf étapes, de l'ouverture de la page d'accueil à l'abandon pendant l'inscription",
+          "caption": "Replay : une session pas à pas, avec ce que la personne a vu à la taille de son écran et ce qu'elle a dit (données d'exemple)"
+        },
+        {
+          "src": "/work/soufflerie/findings.png",
+          "alt": "La page Findings sur des données d'exemple fictives : un tableau de problèmes avec la page concernée, qui est touché, la fréquence en comptes comme 11 sur 14, et une gravité",
+          "caption": "Findings : les problèmes classés selon qui ils touchent et à quelle fréquence, en comptes, chacun avec une session à regarder (données d'exemple)"
+        }
+      ]
+    }
   }
 }

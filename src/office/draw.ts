@@ -669,6 +669,25 @@ const SCENES: Record<string, Scene> = {
       R(576, 78, 56, 4, '#9AA3BD') +
       '<rect class="blink" x="576" y="88" width="8" height="8" fill="#55B98B"/>',
   ],
+  soufflerie: [
+    '#1E4F55',
+    () =>
+      `<g transform="translate(96 108)"><circle r="78" fill="#9AA3BD"/><circle r="64" fill="${INK}"/><g class="turn"><path d="M-7 -58h14v116h-14zM-58 -7h116v14h-116z" fill="#C9CDDA"/><circle r="14" fill="#F2C230"/></g></g>` +
+      [0, 1, 2, 3]
+        .map(
+          (i) =>
+            `<path class="blink" style="animation-delay:-${i * 0.3}s" d="M${196 + (i % 2) * 36} ${44 + i * 38}h96m36 0h64m36 0h40" stroke="#FFFFFF" stroke-width="4"/>`
+        )
+        .join('') +
+      who('Virgule', 'walk', { x: 290, y: 100, w: 104 }) +
+      who('Glose', 'd2', { x: 436, y: 100, w: 104 }) +
+      R(600, 44, 84, 144, INK) +
+      R(608, 56, 68, 120, '#FFFFFF') +
+      R(616, 68, 40, 6, INK) +
+      R(616, 84, 52, 4, '#9AA3BD') +
+      R(616, 94, 44, 4, '#9AA3BD') +
+      R(616, 112, 36, 14, '#D4472F'),
+  ],
   'claude-plan-execute': [
     '#F2C230',
     () =>
