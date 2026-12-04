@@ -362,13 +362,17 @@ def build_editorial_judge_prompt(*, run_dir: Path) -> str:
 
 
 def build_revise_prompt(*, repo_root: Path, run_dir: Path, gate_reports: str) -> str:
-    """A fresh author session that fixes what the gates reported, in both languages."""
+    """A fresh author session that fixes what a report names, in both languages.
+
+    ``gate_reports`` is either the failing gates' output or, on a draft that passes,
+    the reader judges' remaining notes.
+    """
     repo_root = Path(repo_root)
     run_dir = Path(run_dir)
     p = _draft_paths(run_dir)
     house_style = repo_root / "pipeline" / "house_style.md"
     return (
-        "STAGE: Revise -- the gates below blocked this bilingual article. Fix it.\n"
+        "STAGE: Revise this bilingual article from the report in section 2.\n"
         "\n"
         f"You run INSIDE the repo at repo_root: {repo_root}\n"
         "\n"
@@ -382,10 +386,10 @@ def build_revise_prompt(*, repo_root: Path, run_dir: Path, gate_reports: str) ->
         "   factcheck-fr.json, factcheck-en.json, source_quality.json, editorial.json), in:\n"
         f"     {p['draft_fr'].parent}\n"
         "\n"
-        "2. THE FAILING GATES:\n"
+        "2. THE REPORT (gates that failed, or the reader judges' notes):\n"
         f"{gate_reports.rstrip()}\n"
         "\n"
-        "3. FIX what they report, and nothing else:\n"
+        "3. FIX what it reports, and nothing else:\n"
         "   - A reader-judge flag: rewrite the flagged passage the way the author would\n"
         "     say it to a colleague. Each suggested_fix describes what to change; the\n"
         "     wording is yours. When a passage only pads, delete it.\n"

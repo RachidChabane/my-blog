@@ -21,6 +21,7 @@ from pipeline.engine import essay
 from pipeline.engine.checks import Gate, load_gates, run_gate, run_module
 from pipeline.engine.driver import DirectDriver, changed_files, commit_files
 from pipeline.engine.judges import JUDGED_LEDGER_NAME, Judge, run_stale_judges
+from pipeline.engine.revise import reader_notes_report
 from pipeline.engine.session import (
     LIMIT_MAX_WAITS,
     SessionRequest,
@@ -144,12 +145,16 @@ def test_tmux_runner_passes_model_cwd_ledger_and_label(config, tmp_path, monkeyp
 
 def test_tmux_runner_waits_out_a_subscription_limit_then_retries(config, tmp_path, monkeypatch):
     calls = _patch_cpe(monkeypatch, [(1, _LIMIT_NOTICE), (0, "done")])
+    from claude_plan_execute import claude as cpe_claude
+
+    # cpe reads the reset time off the notice; pin what it returns to keep the clock out
+    monkeypatch.setattr(cpe_claude, "_parse_reset_at", lambda text: "2026-12-04T18:00:00+00:00")
     slept: list[float] = []
-    now = datetime(2026, 12, 4, 17, 0, tzinfo=UTC)  # 18:00 in Paris
+    now = datetime(2026, 12, 4, 17, 0, tzinfo=UTC)
     runner = TmuxSessionRunner(config, sleep=slept.append, clock=lambda: now)
     assert runner.run(_request(tmp_path)).completed
     assert len(calls) == 2
-    assert slept == [62 * 60]  # until the 19:00 Paris reset, plus the margin
+    assert slept == [62 * 60]  # until the reset the notice gives, plus the margin
 
 
 def test_tmux_runner_does_not_wait_on_an_ordinary_failure(config, tmp_path, monkeypatch):
@@ -558,6 +563,45 @@ def test_draft_blocks_after_the_revise_round_cap(tmp_path):
     assert revises == [f"draft:revise-{n}" for n in range(1, cfg.max_revise_rounds + 1)]
     assert sessions.count("draft:judge-reader-fr") == cfg.max_revise_rounds + 1
     assert sessions.count("draft:judge-reader-en") == 1
+
+
+_CLEAN_WITH_NOTE = (
+    '{"verdict": "clean", "issues": [{"phrase": "the tie", "pattern": "heading", '
+    '"suggested_fix": "name it"}]}'
+)
+
+
+def _polish_setup(tmp_path, *, fr_verdicts: list[str]):
+    cfg = _real_repo_config(tmp_path)
+    run_dir = tmp_path / "run"
+    _seed_select_and_research(run_dir)
+    _invariants(cfg, _DRAFT_GATES)
+    script = _draft_script(run_dir, fr_verdicts=fr_verdicts)
+    script["draft:polish"] = script["draft:revise-1"]  # the polish edits the FR draft
+    sessions = ScriptedSessions(script)
+    return _ctx(cfg, run_dir, "draft", sessions, tuple(_DRAFT_GATES)), sessions
+
+
+def test_a_clean_draft_with_reader_notes_gets_one_polish_session(tmp_path):
+    ctx, sessions = _polish_setup(tmp_path, fr_verdicts=[_CLEAN_WITH_NOTE, _CLEAN])
+    assert essay.draft(ctx).ok
+    assert sessions.labels == [
+        "draft:author", *_ALL_DRAFT_JUDGES, "draft:polish", "draft:judge-reader-fr"
+    ]
+    assert "passes every gate" in sessions.prompts["draft:polish"]
+    assert "fr: [heading] the tie -- name it" in sessions.prompts["draft:polish"]
+    assert "Une phrase de plus." in (ctx.task_dir() / "draft-fr.md").read_text("utf-8")
+
+
+def test_a_polish_that_breaks_the_draft_is_undone_and_the_stage_still_passes(tmp_path):
+    ctx, sessions = _polish_setup(tmp_path, fr_verdicts=[_CLEAN_WITH_NOTE, _FLAGGED])
+    assert essay.draft(ctx).ok
+    assert sessions.count("draft:polish") == 1
+    stage = ctx.task_dir()
+    assert "Une phrase de plus." not in (stage / "draft-fr.md").read_text("utf-8")
+    assert json.loads((stage / "style-fr.json").read_text())["verdict"] == "clean"
+    assert reader_notes_report(stage)  # the verdict that passed is back, notes and all
+    assert not ctx.failed_gates()
 
 
 def test_draft_judges_never_read_a_structurally_invalid_draft(tmp_path):

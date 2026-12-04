@@ -172,14 +172,14 @@ def build_radar_revise_prompt(*, repo_root: Path, run_dir: Path, problems: str) 
     house_style = repo_root / "pipeline" / "house_style.md"
     check = _radar_cmd(repo_root, run_dir, "check")
     return (
-        "STAGE: Radar revise -- the bilingual brief below is blocked. Fix it.\n\n"
+        "STAGE: Radar revise -- rework this bilingual brief from the report in section 2.\n\n"
         f"You run with cwd = the run dir, INSIDE the repo at repo_root: {repo_root}\n\n"
         f"1. READ the entry at: {p['entry']}\n"
         f"   the house style at: {house_style}\n"
         f"   the captured sources at: {p['candidates']}\n"
         f"   and, when a reader verdict is named below, {p['style_fr']} and\n"
         f"   {p['style_en']} (each issue quotes a passage and says what gives it away).\n\n"
-        "2. WHAT BLOCKS IT:\n"
+        "2. THE REPORT (what blocks the brief, or the reader judges' notes):\n"
         f"{problems.rstrip()}\n\n"
         "3. FIX it in entry.json, and nothing else. Rewrite a flagged passage the way the\n"
         "   author would say it to a colleague (each suggested_fix says what to change;\n"

@@ -113,7 +113,8 @@ class StyleIssue:
 
 @dataclass(frozen=True)
 class StyleReport:
-    """A parsed reader-judge finding set. Only ``verdict == 'clean'`` passes."""
+    """A parsed reader-judge finding set. Only ``verdict == 'clean'`` passes; a clean
+    report may still list ``issues``, which are notes for the author and never block."""
 
     verdict: str  # clean | revision_needed
     issues: list[StyleIssue] = field(default_factory=list)
@@ -191,6 +192,23 @@ def style_findings_problems(findings_text: str, lang: str) -> list[str]:
     problems = [f"{lang}: style verdict is {report.verdict!r} (not 'clean')"]
     problems.extend(f"  [{issue.pattern}] {issue.phrase}" for issue in report.issues)
     return problems
+
+
+def style_notes(findings_text: str, lang: str) -> list[str]:
+    """The passages a judge still remarked on in a text it found ``clean`` (one line each).
+
+    Empty for a non-clean or unreadable findings file: those are problems, not notes.
+    """
+    try:
+        report = parse_style_findings(findings_text)
+    except ContractError:
+        return []
+    if not style_passes(report):
+        return []
+    return [
+        f"{lang}: [{issue.pattern}] {issue.phrase} -- {issue.suggested_fix}"
+        for issue in report.issues
+    ]
 
 
 def find_emoji(text: str) -> list[str]:
@@ -338,6 +356,7 @@ __all__ = [
     "parse_style_findings",
     "style_passes",
     "style_findings_problems",
+    "style_notes",
     "find_emoji",
     "find_em_dash",
     "fr_diacritic_violations",

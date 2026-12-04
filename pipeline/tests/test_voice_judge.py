@@ -13,6 +13,7 @@ from ..voice.judge import (
     READER_JUDGE_MAX_ISSUES,
     READER_VERDICT_SCHEMA,
     build_reader_judge_prompt,
+    reader_notes,
     reader_verdict_problems,
 )
 from ..voice.references import REFERENCES_MIN_READ
@@ -63,8 +64,22 @@ def test_prompt_lets_the_judge_read_three_paths_and_nothing_else():
     assert "claim_source_map" not in text and "brief.md" not in text
 
 
-def test_clean_is_stated_as_a_normal_outcome():
-    assert "'clean' with no issues\n  is a normal outcome" in _prompt()
+def test_verdict_is_the_answer_for_the_whole_post_not_a_count_of_flags():
+    text = _prompt()
+    assert "about the post AS A WHOLE" in text
+    assert "a count of flagged passages is never the verdict" in text
+    assert 'With a "clean" verdict the issues are notes' in text
+    assert "if and only if issues is non-empty" not in text
+
+
+def test_reader_notes_are_the_issues_of_a_clean_verdict_only(tmp_path):
+    issue = {"phrase": "the tie", "pattern": "heading", "suggested_fix": "name it"}
+    clean = _write(tmp_path, {"verdict": "clean", "issues": [issue]})
+    assert reader_notes(clean, "en") == ["en: [heading] the tie -- name it"]
+    assert reader_verdict_problems(clean, "en") == []  # notes never block
+    flagged = _write(tmp_path, {"verdict": "revision_needed", "issues": [issue]})
+    assert reader_notes(flagged, "en") == []
+    assert reader_notes(tmp_path / "absent.json", "en") == []
 
 
 def test_verdict_schema_matches_what_the_parser_accepts():

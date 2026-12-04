@@ -33,7 +33,12 @@ radar:  research ──▶ draft (FR+EN) ──▶ publish
 - **Revise loop.** When a draft gate fails, one revise session gets the failing
   gates' output; only the judges whose input files changed run again
   (`engine/judges.py`, by content hash). After `max_revise_rounds` the draft
-  blocks.
+  blocks (`engine/revise.py`).
+- **Reader verdict and notes.** A reader judge answers for the post as a whole:
+  `clean` when it reads as a person's, `revision_needed` when it reads as
+  generated. The passages it quotes on a `clean` verdict are notes; one polish
+  session works on them, and its result is kept only when every check and
+  judge still passes.
 - **Fallback.** A blocked `argue` or `draft` re-drives both on the brief's next
   fallback topic (`gate/fallback.py`), `fallback_topic_attempts` times.
 - `publish depends_on [draft]`, so a blocked draft never publishes:

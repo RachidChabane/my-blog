@@ -11,7 +11,8 @@ from pathlib import Path
 
 from ..engine.checks import CheckResult
 from ..engine.judges import Judge, run_stale_judges
-from ..engine.stage import StageContext, StageOutcome, StageProgram, reports
+from ..engine.revise import reader_notes_report, revise_until_passing
+from ..engine.stage import StageContext, StageOutcome, StageProgram
 from ..prompts import build_repair_prompt
 from .config import radar_memory_path
 from .prompts import (
@@ -142,18 +143,14 @@ def draft(ctx: StageContext) -> StageOutcome:
     ctx.session(
         "author", build_radar_draft_prompt(repo_root=ctx.repo_root, run_dir=ctx.run_dir)
     )
-    failed = _draft_failures(ctx)
-    for round_number in range(1, ctx.config.max_revise_rounds + 1):
-        if not failed:
-            break
-        ctx.session(
-            f"revise-{round_number}",
-            build_radar_revise_prompt(
-                repo_root=ctx.repo_root, run_dir=ctx.run_dir, problems=reports(failed)
-            ),
-        )
-        failed = _draft_failures(ctx)
-    return StageOutcome.done() if not failed else StageOutcome.blocked(reports(failed))
+    return revise_until_passing(
+        ctx,
+        failures=lambda: _draft_failures(ctx),
+        notes=lambda: reader_notes_report(ctx.task_dir()),
+        revise_prompt=lambda report: build_radar_revise_prompt(
+            repo_root=ctx.repo_root, run_dir=ctx.run_dir, problems=report
+        ),
+    )
 
 
 def publish(ctx: StageContext) -> StageOutcome:

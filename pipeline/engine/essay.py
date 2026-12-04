@@ -28,6 +28,7 @@ from ..prompts import (
 )
 from .checks import CheckResult
 from .judges import Judge, run_stale_judges
+from .revise import reader_notes_report, revise_until_passing
 from .stage import StageContext, StageOutcome, StageProgram, reports
 
 LESSON_TOPIC_PREFIX = "lesson-"
@@ -279,18 +280,14 @@ def _draft_failures(ctx: StageContext) -> list[CheckResult]:
 
 def draft(ctx: StageContext) -> StageOutcome:
     ctx.session("author", build_draft_prompt(repo_root=ctx.repo_root, run_dir=ctx.run_dir))
-    failed = _draft_failures(ctx)
-    for round_number in range(1, ctx.config.max_revise_rounds + 1):
-        if not failed:
-            break
-        ctx.session(
-            f"revise-{round_number}",
-            build_revise_prompt(
-                repo_root=ctx.repo_root, run_dir=ctx.run_dir, gate_reports=reports(failed)
-            ),
-        )
-        failed = _draft_failures(ctx)
-    return StageOutcome.done() if not failed else StageOutcome.blocked(reports(failed))
+    return revise_until_passing(
+        ctx,
+        failures=lambda: _draft_failures(ctx),
+        notes=lambda: reader_notes_report(ctx.task_dir()),
+        revise_prompt=lambda report: build_revise_prompt(
+            repo_root=ctx.repo_root, run_dir=ctx.run_dir, gate_reports=report
+        ),
+    )
 
 
 # --------------------------------------------------------------------------- publish
