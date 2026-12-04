@@ -3369,5 +3369,29 @@
     ],
     "published_at": "2026-12-03",
     "embedding": null
+  },
+  {
+    "translation_key": "glm-5-4-coding-plan-only",
+    "topic_id": "glm-5-4-coding-plan-only",
+    "dedup_key": "glm 5 4 coding plan only",
+    "title": "GLM-5.4 is only available through the Coding Plan",
+    "slugs": {
+      "fr": "glm-5-4-reserve-au-coding-plan",
+      "en": "glm-5-4-coding-plan-only"
+    },
+    "sources": [
+      {
+        "label": "Z.AI developer docs, GLM-5.4 overview",
+        "url": "https://docs.z.ai/guides/llm/glm-5.4",
+        "date": "23-11-2026"
+      },
+      {
+        "label": "VKTR, Z.ai's GLM-5.4 Runs Its Layers Twice to Rival 2T-3T-Parameter Models",
+        "url": "https://www.vktr.com/ai-platforms/zais-glm54-runs-its-layers-twice-to-rival-2t-3t-parameter-models/",
+        "date": "23-11-2026"
+      }
+    ],
+    "published_at": "2026-12-04",
+    "embedding": null
   }
 ]
