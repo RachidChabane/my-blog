@@ -612,7 +612,8 @@
       "reasoning-effort-switches-and-tool-edits-break-the-agent-prefix-cache",
       "claude-code-agent-summary-side-calls-escape-transcript-cost-accounting",
       "terminal-bench-score-is-conditional-on-runtime-budget",
-      "serving-stack-before-quantization-coding-agents"
+      "serving-stack-before-quantization-coding-agents",
+      "coding-agent-harness-tax"
     ],
     "addedOn": "17-06-2026"
   },
@@ -1195,7 +1196,8 @@
     ],
     "articles": [
       "prompt-caching-prefix-stability",
-      "reasoning-effort-switches-and-tool-edits-break-the-agent-prefix-cache"
+      "reasoning-effort-switches-and-tool-edits-break-the-agent-prefix-cache",
+      "coding-agent-harness-tax"
     ],
     "addedOn": "30-06-2026"
   },
@@ -1997,7 +1999,8 @@
       "multi-agent-orchestration"
     ],
     "articles": [
-      "multi-agent-gains-compute-artifact"
+      "multi-agent-gains-compute-artifact",
+      "coding-agent-harness-tax"
     ],
     "addedOn": "13-07-2026"
   },
@@ -2128,7 +2131,8 @@
       "kimi-k3-ranked-endpoint-not-weights",
       "agent-session-budget-inflection-point",
       "serving-stack-before-quantization-coding-agents",
-      "gemini-4-neon-wins-on-speed"
+      "gemini-4-neon-wins-on-speed",
+      "coding-agent-harness-tax"
     ],
     "addedOn": "17-06-2026"
   },
@@ -3192,6 +3196,33 @@
       "claude-code-agent-summary-side-calls-escape-transcript-cost-accounting"
     ],
     "addedOn": "02-11-2026"
+  },
+  {
+    "id": "harness-tax",
+    "label": {
+      "fr": "Taxe du harnais",
+      "en": "Harness tax"
+    },
+    "definition": {
+      "fr": "Le surcoût qu'impose un harnais d'agent de code par rapport à un autre pour résoudre les mêmes tâches avec le même modèle, sans écart de taux de réussite détectable. Il se lit en coût par tâche résolue, produit du nombre de requêtes par le nombre de tokens par requête, plutôt qu'en taux de réussite seul.",
+      "en": "The extra cost one coding-agent harness imposes over another for solving the same tasks with the same model, with no detectable gap in success rate. It is read as cost per resolved task, the product of requests per task and tokens per request, rather than from success rate alone."
+    },
+    "theme": "evals-quality",
+    "aliases": [
+      "harness cost overhead",
+      "cost per resolved task",
+      "coût par tâche résolue"
+    ],
+    "related": [
+      "agent-scaffold",
+      "cost-aware-evaluation",
+      "prompt-caching",
+      "agent-evaluation"
+    ],
+    "articles": [
+      "coding-agent-harness-tax"
+    ],
+    "addedOn": "04-12-2026"
   },
   {
     "id": "header-based-routing",
@@ -4497,7 +4528,8 @@
       "multi-agent-gains-compute-artifact",
       "coordinator-title-buys-no-information",
       "agent-write-volume-breaks-git-design-assumptions",
-      "claude-code-agent-summary-side-calls-escape-transcript-cost-accounting"
+      "claude-code-agent-summary-side-calls-escape-transcript-cost-accounting",
+      "coding-agent-harness-tax"
     ],
     "addedOn": "13-07-2026"
   },
@@ -4927,7 +4959,8 @@
       "context-budget",
       "prompt-caching-prefix-stability",
       "reasoning-effort-switches-and-tool-edits-break-the-agent-prefix-cache",
-      "claude-code-agent-summary-side-calls-escape-transcript-cost-accounting"
+      "claude-code-agent-summary-side-calls-escape-transcript-cost-accounting",
+      "coding-agent-harness-tax"
     ],
     "addedOn": "10-06-2026"
   },

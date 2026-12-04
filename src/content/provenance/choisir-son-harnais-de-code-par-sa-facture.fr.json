@@ -1,0 +1,19 @@
+{
+  "slug": "choisir-son-harnais-de-code-par-sa-facture",
+  "lang": "fr",
+  "translationKey": "coding-agent-harness-tax",
+  "citations": [
+    {
+      "sourceId": "s1",
+      "label": "HarnessTax (arXiv 2612.05657)",
+      "url": "https://arxiv.org/abs/2612.05657",
+      "excerpt": "For a fixed model, the harness has little effect on success rate but a much larger effect on cost, which we call the harness tax. With Claude Fable 5 on Terminal-Bench 4.0, for example, Claude Code costs 2.1x as much as Pi, with no statistically detectable gap in success rate. [...] Enabling subagents in Codex, for instance, increases the cost by 3.0x on Terminal-Bench 2.0 without improving the success rate."
+    },
+    {
+      "sourceId": "s2",
+      "label": "imec aistack: Does your harness matter more than your model?",
+      "url": "https://aistack.imec-int.com/blog/harness-cost",
+      "excerpt": "Your choice of agent harness has less impact than we expected on successful resolution of coding tasks (when you stick to the more popular choices). Your harness and model combination determines whether the cost of a single resolved task doubles from $0.35 to $0.7."
+    }
+  ]
+}
