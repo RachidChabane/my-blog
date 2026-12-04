@@ -29,6 +29,7 @@ import pytest
 
 from pipeline.config import PipelineConfig
 from pipeline.fakes import FakeClaudeDriver
+from pipeline.radar import cron as radar_cron
 from pipeline.schedule import cron, deploy, heartbeat, pause
 from pipeline.schedule.alert import (
     RUN_BLOCKED,
@@ -43,7 +44,7 @@ from pipeline.schedule.alert import (
     alert_from_terminal_json,
     ping_uptime,
 )
-from pipeline.schedule.cadence import DEFAULT_CADENCE, run_id_for
+from pipeline.schedule.cadence import DEFAULT_CADENCE, Cadence, run_id_for
 from pipeline.schedule.heartbeat import (
     HeartbeatRecord,
     check_and_alert,
@@ -54,6 +55,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _PIPELINE_DIR = Path(__file__).resolve().parents[1]
 
 # Known calendar days (2026-06-01 is a Monday; 2026-06-04 a Thursday).
+# The cadence mechanics are exercised on a daily cadence; the shipped one is a subset.
+_DAILY = Cadence()
 _MON = datetime(2026, 6, 1, tzinfo=UTC).date()
 _THU = datetime(2026, 6, 4, tzinfo=UTC).date()
 # Mon 09:00 UTC -> the launch instant for the run_id "2026-06-01".
@@ -97,7 +100,7 @@ def integration_config(tmp_path):
     )
 
 
-def _rec(status, *, fire_day, when=None, reason=None, topic_id=None, cadence=DEFAULT_CADENCE):
+def _rec(status, *, fire_day, when=None, reason=None, topic_id=None, cadence=_DAILY):
     fire = cadence.fire_on(fire_day)
     return HeartbeatRecord(
         run_id=run_id_for(fire),
@@ -113,14 +116,25 @@ def _rec(status, *, fire_day, when=None, reason=None, topic_id=None, cadence=DEF
 # ---------------------------------------------------------------------------
 
 
-def test_previous_next_fire_daily():
+def test_default_cadence_is_tuesday_and_friday():
     c = DEFAULT_CADENCE
+    assert c.weekdays == (1, 4)
+    assert c.previous_fire(_TUE) == datetime(2026, 6, 2, 9, 0, tzinfo=UTC)  # Tue's own fire
+    assert c.next_fire(_TUE) == datetime(2026, 6, 5, 9, 0, tzinfo=UTC)  # Fri
+    wed = datetime(2026, 6, 3, 12, 0, tzinfo=UTC)
+    assert c.previous_fire(wed) == datetime(2026, 6, 2, 9, 0, tzinfo=UTC)  # still Tue's slot
+    sat = datetime(2026, 6, 6, 12, 0, tzinfo=UTC)
+    assert c.next_fire(sat) == datetime(2026, 6, 9, 9, 0, tzinfo=UTC)  # next Tue
+
+
+def test_previous_next_fire_daily():
+    c = _DAILY
     assert c.previous_fire(_TUE) == datetime(2026, 6, 2, 9, 0, tzinfo=UTC)  # Tue's own fire
     assert c.next_fire(_TUE) == datetime(2026, 6, 3, 9, 0, tzinfo=UTC)  # Wed (daily)
 
 
 def test_previous_next_fire_includes_weekends():
-    c = DEFAULT_CADENCE
+    c = _DAILY
     fri = datetime(2026, 6, 5, 12, 0, tzinfo=UTC)  # Friday
     assert c.previous_fire(fri) == datetime(2026, 6, 5, 9, 0, tzinfo=UTC)  # Fri's own fire
     assert c.next_fire(fri) == datetime(2026, 6, 6, 9, 0, tzinfo=UTC)  # Sat (daily incl weekend)
@@ -129,7 +143,7 @@ def test_previous_next_fire_includes_weekends():
 
 
 def test_fire_instant_is_its_own_previous_fire():
-    c = DEFAULT_CADENCE
+    c = _DAILY
     assert c.previous_fire(_NOW) == _NOW  # inclusive on the fire instant
     assert c.next_fire(_NOW) == datetime(2026, 6, 2, 9, 0, tzinfo=UTC)  # next day (daily)
 
@@ -445,7 +459,7 @@ def test_D1_i1_regression_run_id_match_not_instant(config):
     run_id = the Mon fire day; now = Mon 16:00 (same day, past grace); small grace ->
     verdict ok, NOT missed. The naive ``r.when >= prev`` filter would drop the 07:00
     record and mis-fire MISSED."""
-    c = DEFAULT_CADENCE
+    c = _DAILY
     ok_when = datetime(2026, 6, 1, 7, 0, tzinfo=UTC)  # 07:00 UTC < 09:00 UTC prev
     heartbeat.append_heartbeat(config, _rec("ok", fire_day=_MON, when=ok_when))
     verdict = check_heartbeat(config, now=_MON_LATE, cadence=c, grace_hours=6)
@@ -458,7 +472,7 @@ def test_D1_i1_regression_run_id_match_not_instant(config):
 
 def test_D2_missed_emits_named_alert(config):
     sink = CollectingAlertSink()
-    verdict = check_and_alert(config, sink, now=_MON_LATE, grace_hours=6)
+    verdict = check_and_alert(config, sink, now=_MON_LATE, cadence=_DAILY, grace_hours=6)
     assert verdict.status == "missed"
     assert len(sink.alerts) == 1 and sink.alerts[0].kind == RUN_MISSED
     assert "2026-06-01" in sink.alerts[0].reason  # names the slot (FR-F2)
@@ -467,7 +481,8 @@ def test_D2_missed_emits_named_alert(config):
 def test_D3_stalled_lone_started_past_grace(config):
     heartbeat.append_heartbeat(config, _rec("started", fire_day=_MON))  # started at Mon 09:00
     sink = CollectingAlertSink()
-    verdict = check_and_alert(config, sink, now=_MON_LATE, grace_hours=6)  # 7h > grace
+    # 7h after the fire > the 6h grace
+    verdict = check_and_alert(config, sink, now=_MON_LATE, cadence=_DAILY, grace_hours=6)
     assert verdict.status == "stalled" and sink.alerts[0].kind == RUN_STALLED
 
 
@@ -475,7 +490,7 @@ def test_D4_in_flight_within_grace_no_alert(config):
     heartbeat.append_heartbeat(config, _rec("started", fire_day=_MON))
     now = datetime(2026, 6, 1, 11, 0, tzinfo=UTC)  # 2h after fire < 6h grace
     sink = CollectingAlertSink()
-    verdict = check_and_alert(config, sink, now=now, grace_hours=6)
+    verdict = check_and_alert(config, sink, now=now, cadence=_DAILY, grace_hours=6)
     assert verdict.status == "pending" and sink.alerts == []
 
 
@@ -494,7 +509,7 @@ def test_D6_monitor_does_not_realert_failed_terminal(config):
         config, _rec("failed", fire_day=_MON, when=failed_when, reason="exit 1")
     )
     sink = CollectingAlertSink()
-    verdict = check_and_alert(config, sink, now=_MON_LATE, grace_hours=6)
+    verdict = check_and_alert(config, sink, now=_MON_LATE, cadence=_DAILY, grace_hours=6)
     assert verdict.status == "ok" and sink.alerts == []
 
 
@@ -686,7 +701,8 @@ def test_G_plist_example_matches_render():
 
 def test_G_rendered_crontab_content_and_purity():
     out = cron.render_crontab()
-    assert "0 9 * * *" in out
+    assert "0 9 * * 2,5  cd" in out   # the run: Tuesday and Friday
+    assert "0 18 * * 2,5  cd" in out  # the monitor follows the run days
     assert "pipeline.schedule.cron run" in out
     assert "pipeline.schedule.cron monitor" in out
     assert "run_id/calendar-day" in out  # the LOCAL-vs-UTC reconciliation comment
@@ -699,17 +715,44 @@ def test_G_render_resolve_substitutes_paths():
     assert "<REPO_ROOT>" not in out and "/x/repo" in out and "/x/py" in out
 
 
-def test_G_rendered_plist_daily_both_agents():
+def test_G_rendered_plist_fires_both_agents_on_the_run_days():
     out = cron.render_launchd_plist()
     assert out.count("<plist version=") == 2  # two LaunchAgents
-    assert "<key>Weekday</key>" not in out  # daily -> no weekday restriction
-    assert "<key>Hour</key><integer>9</integer>" in out  # run fires at 09:00
+    run_half, mon_half = out.split("2/2")
+    for half, hour in ((run_half, 9), (mon_half, cron.DEFAULT_MONITOR_HOUR)):
+        assert half.count("<key>Weekday</key>") == 2
+        assert "<key>Weekday</key><integer>2</integer>" in half  # Tuesday
+        assert "<key>Weekday</key><integer>5</integer>" in half  # Friday
+        assert half.count(f"<key>Hour</key><integer>{hour}</integer>") == 2
     assert "pipeline.schedule.cron" in out
 
 
+def test_G_rendered_plist_daily_cadence_has_no_weekday():
+    out = cron.render_launchd_plist(cadence=_DAILY)
+    assert "<key>Weekday</key>" not in out
+    assert "0 9 * * *  cd" in cron.render_crontab(cadence=_DAILY)
+
+
+def test_G_radar_crontab_fires_monday_wednesday_friday():
+    out = radar_cron.render_crontab()
+    assert radar_cron.RADAR_CADENCE.weekdays == (0, 2, 4)
+    assert "0 7 * * 1,3,5  cd <REPO_ROOT> && PIPELINE_GIT_PUSH=1 python3" in out
+    assert "pipeline.radar.cron run" in out
+    committed = (_PIPELINE_DIR / "radar" / "scheduler.cron.example").read_text(encoding="utf-8")
+    assert committed.endswith("\n".join(out.splitlines()[-2:]) + "\n")
+
+
+def test_G_render_never_pins_the_model():
+    """The model is the config default (PIPELINE_MODEL overrides it per install): a
+    rendered install that pinned one would silently outvote the default."""
+    assert "PIPELINE_MODEL" not in cron.render_crontab()
+    assert "PIPELINE_MODEL" not in cron.render_launchd_plist()
+    assert "PIPELINE_MODEL" not in radar_cron.render_crontab()
+
+
 def test_G_rendered_crontab_deploy_env_on_run_only():
-    """SCHED-2/3 + ORCH-3/6: the deploy env (push/embedder/model) rides the RUN command,
-    NOT the monitor, so a daily article actually pushes+deploys and dedups on the real
+    """SCHED-2/3 + ORCH-3/6: the deploy env (push/embedder) rides the RUN command,
+    NOT the monitor, so an article actually pushes+deploys and dedups on the real
     embedder. Regression guard for the orphaned-env bug (install never deployed)."""
     out = cron.render_crontab()
     run_line = next(line for line in out.splitlines() if " run    " in line)
@@ -717,7 +760,6 @@ def test_G_rendered_crontab_deploy_env_on_run_only():
     for var in (
         "PIPELINE_GIT_PUSH=1",
         "PIPELINE_EMBEDDER=real",
-        "PIPELINE_MODEL=opus",
         "PIPELINE_SOURCE_VERIFY=real",  # REL-2 gate activation rides the run command
     ):
         assert var in run_line, var
@@ -734,7 +776,7 @@ def test_G_monitor_hour_clears_grace_window():
     monitor_utc_worst_case = cron.DEFAULT_MONITOR_HOUR - PARIS_MAX_OFFSET
     assert monitor_utc_worst_case >= DEFAULT_CADENCE.hour + GRACE_HOURS
     cron_out = cron.render_crontab()
-    assert f"0 {cron.DEFAULT_MONITOR_HOUR} * * *" in cron_out
+    assert f"0 {cron.DEFAULT_MONITOR_HOUR} * * 2,5" in cron_out
     plist_out = cron.render_launchd_plist()
     assert f"<key>Hour</key><integer>{cron.DEFAULT_MONITOR_HOUR}</integer>" in plist_out
 

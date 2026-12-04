@@ -2,8 +2,9 @@
 
 Pure stdlib at module top — there is intentionally NO ``claude_plan_execute``
 import here, so this module parses and ``PipelineConfig`` constructs even when
-cpe is not yet importable. cpe is reached lazily via ``ensure_cpe_importable()``
-(called by the runner and by the pytest conftest), never at import time.
+cpe is not yet importable. The engine uses cpe as a library (its tmux session
+transport and its state file), reached lazily via ``ensure_cpe_importable()``
+(called by the runner, the engine and the pytest conftest), never at import time.
 """
 from __future__ import annotations
 
@@ -13,9 +14,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-CPE_LOOP_ENV = "CLAUDE_PLAN_EXECUTE_LOOP_BIN"
 CPE_HOME_ENV = "CLAUDE_PLAN_EXECUTE_HOME"
-CPE_BACKEND_ENV = "CLAUDE_PLAN_EXECUTE_BACKEND"
+MODEL_ENV = "PIPELINE_MODEL"
+DEFAULT_MODEL = "sonnet"
 
 
 def _env_truthy(value: str | None) -> bool:
@@ -24,19 +25,6 @@ def _env_truthy(value: str | None) -> bool:
     Mirrors ``pause.is_paused``'s truthy set so the engine reads env flags one way.
     """
     return (value or "").strip().lower() in {"1", "true", "yes", "on"}
-
-
-def discover_loop_bin() -> str | None:
-    """Path to the ``claude-plan-execute-loop`` exit-75 auto-resume wrapper.
-
-    Env override (``CLAUDE_PLAN_EXECUTE_LOOP_BIN``) wins; otherwise
-    ``shutil.which``. Returns ``None`` when neither resolves — the production
-    driver raises a clear install hint in that case.
-    """
-    env = os.environ.get(CPE_LOOP_ENV)
-    if env:
-        return env
-    return shutil.which("claude-plan-execute-loop")
 
 
 def discover_cpe_home() -> Path | None:
@@ -91,25 +79,22 @@ def ensure_cpe_importable() -> None:
 class PipelineConfig:
     """Resolved knobs for one editorial run.
 
-    Derived paths (``runs_root``, ``template_path``) and discovered binaries
-    (``loop_bin``, ``cpe_home``) are filled lazily — ``from_env()`` for
-    production, ``__post_init__`` for path derivation on direct construction —
-    so nothing runs ``shutil.which`` or freezes ``cwd`` at import time.
+    Derived paths (``runs_root``, ``template_path``, ``invariants_path``) are filled in
+    ``__post_init__``; ``cpe_home`` is discovered by ``from_env()`` -- so nothing runs
+    ``shutil.which`` or freezes ``cwd`` at import time.
     """
 
     repo_root: Path
     runs_root: Path | None = None
     template_path: Path | None = None
-    loop_bin: str | None = None
+    invariants_path: Path | None = None    # the gate definitions the slate's gates name
     cpe_home: Path | None = None
-    claude_backend: str = "tmux"           # M-6 / NFR-10 — subscription pool
     skip_permissions: bool = True          # unattended runs
-    model: str = "sonnet"                  # editorial default (overridable)
-    effort: str = "medium"                 # editorial default
-    max_review_rounds: int = 2             # OQ-14b — stamped into template caps
-    max_gate_repair_rounds: int = 1        # OQ-14b — M-4 gate-repair (task 26)
-    max_minutes_per_phase: int = 30        # caps
-    fallback_topic_attempts: int = 2       # OQ-14a — harness-owned (task 26)
+    model: str = DEFAULT_MODEL             # every session of a run; PIPELINE_MODEL overrides
+    effort: str = "medium"
+    max_minutes_per_session: int = 45      # one session's wall-clock cap
+    max_revise_rounds: int = 2             # draft revise sessions before the draft blocks
+    fallback_topic_attempts: int = 2       # OQ-14a -- next-topic re-drives after a block
     embedder: str = "shared-multilingual"  # OQ-5 seam name only
     # Scheduling (M-5, task 28). schedule_state_dir holds the gitignored runtime
     # ledgers/flags (heartbeat.jsonl, alerts.jsonl, schedule.json, cron.log);
@@ -147,6 +132,13 @@ class PipelineConfig:
         )
         object.__setattr__(
             self,
+            "invariants_path",
+            self.repo_root / "pipeline" / "invariants.yaml"
+            if self.invariants_path is None
+            else Path(self.invariants_path),
+        )
+        object.__setattr__(
+            self,
             "schedule_state_dir",
             self.repo_root / "pipeline" / "schedule" / "state"
             if self.schedule_state_dir is None
@@ -159,24 +151,15 @@ class PipelineConfig:
     def from_env(cls, repo_root: Path | str | None = None) -> PipelineConfig:
         """Build a config from the environment + discovery.
 
-        Thin override layer: reads ``CLAUDE_PLAN_EXECUTE_BACKEND`` (default
-        ``tmux``) and resolves ``loop_bin``/``cpe_home`` via discovery (which
-        honor ``CLAUDE_PLAN_EXECUTE_LOOP_BIN`` / ``_HOME``). No config file is
-        read at this task.
+        ``PIPELINE_MODEL`` overrides the model of every session (default
+        ``DEFAULT_MODEL``); ``cpe_home`` is resolved via discovery (which honors
+        ``CLAUDE_PLAN_EXECUTE_HOME``). No config file is read.
         """
         root = Path(repo_root) if repo_root is not None else Path.cwd()
-        backend = os.environ.get(CPE_BACKEND_ENV) or "tmux"
         return cls(
             repo_root=root,
-            loop_bin=discover_loop_bin(),
             cpe_home=discover_cpe_home(),
-            claude_backend=backend,
-            # Editorial model override (ORCH-3): the scheduled run otherwise resolves
-            # to the dataclass default 'sonnet', but the reference-bar articles were
-            # produced on opus. The installed schedule exports PIPELINE_MODEL=opus so
-            # the daily autonomous run matches the proven quality. Default stays
-            # 'sonnet' so tests/direct construction are unaffected.
-            model=os.environ.get("PIPELINE_MODEL") or "sonnet",
+            model=os.environ.get(MODEL_ENV) or DEFAULT_MODEL,
             alert_webhook_url=os.environ.get("ALERT_WEBHOOK_URL") or None,
             uptime_ping_url=os.environ.get("UPTIME_PING_URL") or None,
             git_push=_env_truthy(os.environ.get("PIPELINE_GIT_PUSH")),

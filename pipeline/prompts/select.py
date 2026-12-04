@@ -1,8 +1,8 @@
 """Editorial prompt builder for the SELECT stage (writing-flow.md §3 role 2 / §8).
 
-``build_select_prompt`` returns the instruction injected as the select task's
-``description``. The agent reads candidates.json, runs the ``dedup`` CLI for a
-recommended topic, and writes ``brief.md`` (pinned frontmatter + sections). All
+``build_select_prompt`` returns the select session's prompt. The engine runs the
+``dedup`` CLI first and passes its recommendation in; the session reads candidates.json
+and writes ``brief.md`` (pinned frontmatter + sections). All
 paths are ABSOLUTE; shell-outs use ``PYTHONPATH={repo_root} python3 -m ...``
 [MEM: pipeline-cpe-harness-contract]. No emojis (D-007).
 """
@@ -11,30 +11,25 @@ from __future__ import annotations
 from pathlib import Path
 
 
+def _indent(text: str) -> str:
+    return "\n".join(f"     {line}" for line in text.strip().splitlines())
+
+
 def build_select_prompt(
     *,
     repo_root: Path,
     run_dir: Path,
-    threshold: float | None = None,
+    dedup_report: str,
 ) -> str:
-    """Build the select-stage instruction (pure function of its inputs)."""
+    """Build the select-stage instruction (pure function of its inputs).
+
+    ``dedup_report`` is what the semantic-dedup tool printed when the engine ran it: the
+    recommended ``chosen_topic_id`` and the ``fallback_topic_ids`` shortlist.
+    """
     repo_root = Path(repo_root)
     run_dir = Path(run_dir)
     candidates_path = run_dir / "plans" / "task-research" / "candidates.json"
     brief_path = run_dir / "plans" / "task-select" / "brief.md"
-    topic_memory = repo_root / "pipeline" / "memory" / "topic_memory.json"
-
-    # --memory: query the persistent evergreen topic memory (FR-G1; the committed `[]`
-    # store guarantees the path exists in a live run). No --embedder: the live stage uses
-    # the configured/default embedder -- task 28 sets PIPELINE_EMBEDDER=real, which fails
-    # loud with no key (the intended flip off the fake, never silent-fake)
-    # [MEM: select-dedup-fake-embedder-default]. --threshold only when the caller overrides.
-    dedup_cmd = (
-        f"PYTHONPATH={repo_root} python3 -m pipeline.stages.select dedup"
-        f" --run-dir {run_dir} --memory {topic_memory}"
-    )
-    if threshold is not None:
-        dedup_cmd += f" --threshold {threshold}"
     validate_cmd = (
         f"PYTHONPATH={repo_root} python3 -m pipeline.stages.select validate-brief"
         f" {brief_path}"
@@ -48,13 +43,12 @@ def build_select_prompt(
         "\n"
         f"1. READ the research candidates at: {candidates_path}\n"
         "\n"
-        "2. RUN the semantic-dedup tool. It embeds each candidate's dedup_key,\n"
-        "   compares against topic memory, and recommends the least-similar topic\n"
-        "   (protecting cadence, OQ-14a):\n"
-        f"     {dedup_cmd}\n"
-        "   It prints the recommended chosen_topic_id and fallback_topic_ids and\n"
-        "   writes plans/task-select/dedup.json. USE the recommended chosen_topic_id\n"
-        "   unless there is a strong editorial reason to pick another candidate.\n"
+        "2. THE SEMANTIC-DEDUP RESULT. The dedup tool already compared each candidate's\n"
+        "   dedup_key with the topics this blog has published and recommends the\n"
+        "   least-similar one (protecting cadence, OQ-14a). It printed:\n"
+        f"{_indent(dedup_report)}\n"
+        "   USE the recommended chosen_topic_id unless there is a strong editorial reason\n"
+        "   to pick another candidate.\n"
         "   SOURCE INDEPENDENCE IS A HARD CONSTRAINT ON THE CHOICE: the argue stage\n"
         "   BLOCKS any chosen topic whose sources all trace to one origin (a primary\n"
         "   plus restatements/secondary coverage of it is single-origin), and a run\n"

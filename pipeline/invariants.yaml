@@ -1,20 +1,17 @@
 # M-4 EDITORIAL quality gate (FR-C1/C2/C3, NFR-3, writing-flow.md section 4/5).
 #
-# Six cpe `kind: shell` gates -- fact-check / source-grounding / style, per language --
-# attached to the `draft` task via `draft.gates_extra` (pipeline/tasks-template.yaml).
+# Shell gates, attached to a task by name via its `gates_extra`
+# (pipeline/tasks-template.yaml) and run by the engine (pipeline/engine/checks.py).
 # A blocking gate => draft blocks => publish (depends_on [draft]) never runs =
 # bilingual-or-nothing (NFR-11). The harness-owned fallback re-drive
 # (pipeline/gate/fallback.py, driven by runner.run) is the safety valve, so M-4 BLOCKs
 # here -- distinct from docs/invariants.yaml's warn-for-agent policy on the build slate.
 #
-# COMMAND CONTRACT (rests on the pinned run-dir contract [MEM: pipeline-cpe-harness-contract]):
-# cpe `os.chdir(--dir)`s to the run_dir BEFORE running gates, and the ShellGate passes no
-# cwd, so each `command:` runs with cwd = run_dir = repo_root/pipeline/runs/<run_id>.
-# Therefore:
+# COMMAND CONTRACT: the engine runs each `command:` with cwd = run_dir =
+# repo_root/pipeline/runs/<run_id>. Therefore:
 #   PYTHONPATH=../../..   -> repo_root (three levels up from run_dir), so `python3 -m
 #                            pipeline.gate.<name>` imports the package
 #   --run-dir .           -> the run_dir itself (where plans/task-draft/* live)
-# Gate names avoid cpe's reserved set {tests, lint, invariant-grep}.
 
 - name: factcheck-fr
   kind: shell

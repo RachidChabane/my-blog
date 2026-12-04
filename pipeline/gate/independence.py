@@ -20,7 +20,7 @@ TWO layers, both BLOCK (mirrors gate/factcheck.py's structural-backstop + semant
    the real cross-origin check.
 
 2. JUDGE verdict (on the shared judge != author substrate, pipeline/gate/judge.py) -- a FRESH
-   independence judge (dispatched by pipeline/prompts/argue.py via build_judge_dispatch) is handed
+   independence judge (a fresh session; prompt in pipeline/prompts/argue.py) is handed
    ONLY the chosen candidate's cited sources and writes plans/task-argue/independence.json shaped
    {"verdict": "independent"|"single_origin", "origins": [...], "reason"}. This gate re-reads that
    verdict and BLOCKS on 'single_origin' -- catching CROSS-OUTLET SYNDICATION (distinct hosts, one

@@ -20,21 +20,24 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 
+EVERY_DAY = (0, 1, 2, 3, 4, 5, 6)
+TUESDAY, FRIDAY = 1, 4
+ESSAY_WEEKDAYS = (TUESDAY, FRIDAY)   # two articles a week (owner decision, 2026-12-04)
+
 
 @dataclass(frozen=True)
 class Cadence:
-    """A daily fire schedule (M-15), UTC-framed.
+    """A weekly fire schedule (M-15), UTC-framed.
 
-    ``weekdays`` use ``date.weekday()`` numbering (Mon=0 .. Sun=6); the default
-    ``(0..6)`` is every day (one article/day). A subset (e.g. ``(0, 3)`` for Mon &
-    Thu) still works -- the render helpers collapse a full week to ``*`` / a
-    weekday-less launchd interval, and keep an explicit day list otherwise.
+    ``weekdays`` use ``date.weekday()`` numbering (Mon=0 .. Sun=6). The render helpers
+    collapse a full week to ``*`` / a weekday-less launchd interval, and keep an
+    explicit day list otherwise.
     ``hour``/``minute`` are the UTC-framed fire time (the local cron entry uses
     09:00 *local* clock time -- see the module-level dual-frame note; the frames
     are reconciled by ``run_id_for``).
     """
 
-    weekdays: tuple[int, ...] = (0, 1, 2, 3, 4, 5, 6)
+    weekdays: tuple[int, ...] = EVERY_DAY
     hour: int = 9
     minute: int = 0
 
@@ -81,7 +84,7 @@ def run_id_for(when: datetime) -> str:
 
 
 # One source of truth the rest of the package shares (cron + heartbeat).
-DEFAULT_CADENCE = Cadence()
+DEFAULT_CADENCE = Cadence(weekdays=ESSAY_WEEKDAYS)
 
 
-__all__ = ["Cadence", "run_id_for", "DEFAULT_CADENCE"]
+__all__ = ["Cadence", "run_id_for", "DEFAULT_CADENCE", "ESSAY_WEEKDAYS", "EVERY_DAY"]

@@ -2,8 +2,8 @@
 release/spec/tool briefs (the "what shipped this week" surface the essay pipeline
 deliberately skips, W-5).
 
-It REUSES the essay engine's substrate verbatim: ``runner.assemble_slate`` /
-``CpeLoopDriver`` (cpe drive + auto-resume), ``config.PipelineConfig`` (cpe discovery),
+It REUSES the essay engine's substrate verbatim: ``runner.assemble_slate``,
+``engine.driver.DirectDriver``, ``config.PipelineConfig`` (cpe discovery),
 ``schedule.deploy`` / ``schedule.heartbeat`` / ``schedule.pause`` / ``schedule.alert``,
 and the ``memory.TopicMemory`` store. The ONLY mandatory difference is NAMESPACING: a
 radar run gets its own ``runs_root`` (``pipeline/runs-radar``), ``template_path``

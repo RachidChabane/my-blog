@@ -1,7 +1,7 @@
 """G3 EDITORIAL-QUALITY gate (writing-rigor task 4; closes G3) -- single gate.
 
 Built on the shared judge != author substrate (pipeline/gate/judge.py). A FRESH editorial
-judge (dispatched by pipeline/prompts/draft.py via build_judge_dispatch) reads the brief's
+judge (a fresh session; prompt in pipeline/prompts/draft.py) reads the brief's
 angle/outline + the EN draft as the FINISHED ARTICLE and writes
 plans/task-draft/editorial.json. This gate re-reads that verdict and BLOCKS on 'thin'.
 

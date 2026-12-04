@@ -3,9 +3,9 @@
 Deterministic MECHANISM only -- no live LLM / sub-agent, no network, no secret. They
 lock the substrate's fail-closed parser (it RAISES on every malformed shape), the
 VERDICT-ONLY ``judge_passes`` predicate (a present-and-FALSE descriptive boolean still
-PASSES -- only the verdict decides), and the pure ``build_judge_dispatch`` helper
-(deterministic, ASCII-only, names the out_path + the "fresh sub-agent / do not override"
-separation). The parser raise-matrix mirrors
+PASSES -- only the verdict decides), and the pure ``build_judge_prompt`` helper
+(deterministic, ASCII-only, names the paths the judge may read and the findings file it
+writes). The parser raise-matrix mirrors
 ``test_gate.py:test_parse_factcheck_bad_inputs_raise``.
 
 There is no live-only assertion here -- the substrate is exercised by the gates that use
@@ -25,7 +25,7 @@ import pytest
 from pipeline.contracts.claim_source_map import ContractError
 from pipeline.gate.judge import (
     JudgeReport,
-    build_judge_dispatch,
+    build_judge_prompt,
     judge_passes,
     parse_judge_findings,
 )
@@ -240,83 +240,53 @@ def test_judge_passes_verdict_only_item_key_none():
 
 
 # ---------------------------------------------------------------------------
-# build_judge_dispatch -- pure, ASCII-only, names the seam
+# build_judge_prompt -- pure, ASCII-only, names what the judge reads and writes
 # ---------------------------------------------------------------------------
 
+_ABS_IN = "/abs/repo/pipeline/runs/run-1/plans/task-argue/thesis.json"
 _ABS_OUT = "/abs/repo/pipeline/runs/run-1/plans/task-argue/argument.json"
+_SCHEMA = '{"verdict": "defensible"|"weak", "reason": "..."}'
 
 
-def _dispatch() -> str:
-    return build_judge_dispatch(
+def _prompt() -> str:
+    return build_judge_prompt(
         role="argument-rigor judge",
-        inputs_desc="the brief's thesis + claim skeleton (no prose)",
+        reads=(_ABS_IN,),
         out_path=_ABS_OUT,
-        verdict_schema='{"verdict": "defensible"|"weak", "reason": "..."}',
+        verdict_schema=_SCHEMA,
+        mandate="Decide whether the thesis survives its strongest attack.",
     )
 
 
-def test_build_judge_dispatch_deterministic_and_ascii():
-    assert _dispatch() == _dispatch()
-    assert _dispatch().isascii()  # D-007: no emoji in the prompt itself
+def test_build_judge_prompt_deterministic_and_ascii():
+    assert _prompt() == _prompt()
+    assert _prompt().isascii()  # D-007: no emoji in the prompt itself
 
 
-def test_build_judge_dispatch_names_outpath_and_separation():
-    block = _dispatch()
-    assert _ABS_OUT in block  # the absolute out_path is embedded verbatim
-    # collapse newlines/indentation so phrase checks are robust to line wrapping
-    flat = " ".join(block.split())
+def test_build_judge_prompt_names_role_reads_mandate_schema_and_out_path():
+    prompt = _prompt()
     for needle in [
-        "argument-rigor judge",                 # the role
-        "the brief's thesis",                   # the inputs_desc
-        '"verdict": "defensible"',              # the verdict_schema
-        "do NOT grade your own work",           # judge != author
-        "FRESH general-purpose sub-agent",
-        "clean context",
-        "does NOT see the draft",
-        "do NOT write it yourself",
-        "do NOT override its verdict",
+        "You are the argument-rigor judge",
+        f"  - {_ABS_IN}\n",
+        "Decide whether the thesis survives its strongest attack.",
+        _SCHEMA,
+        f"  {_ABS_OUT}\n",
+        "Open nothing else",                   # judge != author: only the named paths
+        "nobody edits it afterwards",
+        "Write that file and no other",
     ]:
-        assert needle in flat, f"dispatch block missing {needle!r}"
+        assert needle in prompt, f"judge prompt missing {needle!r}"
 
 
-def test_build_judge_dispatch_accepts_path_object():
+def test_build_judge_prompt_lists_every_read_path_in_order():
     from pathlib import Path
 
-    block = build_judge_dispatch(
+    prompt = build_judge_prompt(
         role="r",
-        inputs_desc="i",
+        reads=(Path("/abs/a.md"), "/abs/b.json"),
         out_path=Path(_ABS_OUT),
         verdict_schema="{}",
+        mandate="m",
     )
-    assert _ABS_OUT in block
-
-
-def test_build_judge_dispatch_default_excludes_unchanged():
-    # task 4: the default reproduces task-1's frozen "does NOT see the draft prose..." clause,
-    # so the pre-draft consumers (argument/factcheck) render unchanged (this is the needle
-    # test_build_judge_dispatch_names_outpath_and_separation asserts).
-    block = build_judge_dispatch(
-        role="r", inputs_desc="i", out_path=_ABS_OUT, verdict_schema="{}"
-    )
-    flat = " ".join(block.split())
-    assert (
-        "does NOT see the draft prose, the brief, or the fact that you authored this"
-        in flat
-    )
-
-
-def test_build_judge_dispatch_excludes_override():
-    # task 4: an artifact-reading judge (editorial) withholds only authorship/FR, not the
-    # draft -- else the clause self-contradicts ("does NOT see the draft ... hand it ONLY
-    # the EN draft body").
-    block = build_judge_dispatch(
-        role="editorial judge",
-        inputs_desc="the brief's angle/outline + the EN draft body",
-        out_path=_ABS_OUT,
-        verdict_schema="{}",
-        excludes="the FR draft, the claim->source map, or the fact that you authored this",
-    )
-    flat = " ".join(block.split())
-    assert "It does NOT see the FR draft, the claim->source map" in flat
-    assert "hand it ONLY the brief's angle/outline + the EN draft body" in flat
-    assert "the draft prose, the brief," not in flat  # the default clause is gone
+    assert "  - /abs/a.md\n  - /abs/b.json\n" in prompt
+    assert _ABS_OUT in prompt

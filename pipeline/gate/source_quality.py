@@ -1,7 +1,7 @@
 """G2 SOURCE-QUALITY gate (writing-rigor task 5; closes G2) -- single gate, ALONGSIDE factcheck.
 
 Built on the shared judge != author substrate (pipeline/gate/judge.py). A FRESH source-quality
-judge (dispatched by pipeline/prompts/draft.py via build_judge_dispatch) is handed ONLY the
+judge (a fresh session; prompt in pipeline/prompts/draft.py) is handed ONLY the
 claim_source_map sources[] (label/url/excerpt/source_date) + the {claim, source_id} pairs --
 NOT the prose -- and writes plans/task-draft/source_quality.json. This gate re-reads that
 verdict and BLOCKS on 'unsound'.

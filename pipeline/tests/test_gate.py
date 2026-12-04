@@ -750,9 +750,9 @@ def test_apply_fallback_retry(tmp_path):
     assert not (argue_dir / "independence.json").exists()  # task 6: stale G4 findings cleared
 
 
-def test_apply_fallback_retry_clears_planning_artifacts_so_the_new_topic_replans(tmp_path):
-    """Regression (2026-09-25): a surviving, fully-checked progress.md made cpe skip Plan +
-    Review + Implement for the fallback topic, so every draft gate failed on missing files."""
+def test_apply_fallback_retry_clears_the_judges_payloads_and_ledger(tmp_path):
+    """A surviving judged.json or payload from the KILLED topic must not let the fallback
+    topic skip a judge or be judged on the wrong topic's inputs."""
     cfg = PipelineConfig(repo_root=tmp_path / "repo")
     run_dir = tmp_path / "run"
     (run_dir / "plans" / "task-select").mkdir(parents=True)
@@ -763,22 +763,23 @@ def test_apply_fallback_retry_clears_planning_artifacts_so_the_new_topic_replans
     (run_dir / "plans" / "task-research" / "candidates.json").write_text(
         _fixture_text("candidates.valid.json"), encoding="utf-8"
     )
-    stage_dirs = [run_dir / "plans" / "task-argue", run_dir / "plans" / "task-draft"]
-    for stage in stage_dirs:
-        (stage / "gates").mkdir(parents=True)
-        (stage / "gates" / "style-fr.txt").write_text("FAIL", encoding="utf-8")
-        (stage / "plan.md").write_text("# plan for the KILLED topic", encoding="utf-8")
-        (stage / "progress.md").write_text("- [x] 1. all done\n", encoding="utf-8")
-        (stage / "review-1.md").write_text("APPROVED", encoding="utf-8")
-        (stage / "diff.patch").write_text("", encoding="utf-8")
-        (stage / "resolved-config.json").write_text("{}", encoding="utf-8")
+    stale = {
+        "task-argue": ("thesis.json", "sources.json", "judged.json"),
+        "task-draft": ("evidence.json", "judged.json"),
+    }
+    for stage, names in stale.items():
+        stage_dir = run_dir / "plans" / stage
+        stage_dir.mkdir(parents=True)
+        for name in (*names, "usage.jsonl"):
+            (stage_dir / name).write_text("{}", encoding="utf-8")
     _seed_state_blocked_draft(run_dir)
 
     assert apply_fallback(run_dir, cfg, attempts_used=0, blocked_task="draft").action == "retry"
-    for stage in stage_dirs:
-        for gone in ("plan.md", "progress.md", "review-1.md", "diff.patch", "gates"):
-            assert not (stage / gone).exists(), f"{stage.name}/{gone} survived the fallback"
-        assert (stage / "resolved-config.json").exists()  # config is not topic state
+    for stage, names in stale.items():
+        stage_dir = run_dir / "plans" / stage
+        for gone in names:
+            assert not (stage_dir / gone).exists(), f"{stage}/{gone} survived the fallback"
+        assert (stage_dir / "usage.jsonl").exists()  # the cost ledger is not topic state
 
 
 def test_apply_fallback_dry_skips_and_alerts(tmp_path):
@@ -907,7 +908,7 @@ def test_invariants_load_as_thirteen_blocking_shell_gates():
     assert unknown == []
 
 
-def test_assembled_template_wires_gates_and_absolute_pointers(config):
+def test_assembled_template_scopes_gates_to_argue_and_draft(config):
     slate = assemble_slate("run-wire", config)
     raw = yaml.safe_load(slate.tasks_path.read_text())
     by_id = {t["id"]: t for t in raw["tasks"]}
@@ -917,9 +918,7 @@ def test_assembled_template_wires_gates_and_absolute_pointers(config):
     assert not by_id["select"].get("gates_extra")
     # gates are scoped to tasks ONLY (not added to defaults.gates) -- R7
     assert not raw["defaults"].get("gates")
-    inv = raw["defaults"]["invariants_file"]
-    assert Path(inv).is_absolute() and inv.endswith("pipeline/invariants.yaml")
-    assert Path(raw["defaults"]["persona_file"]).is_absolute()
+    assert config.invariants_path == config.repo_root / "pipeline" / "invariants.yaml"
 
 
 def test_gate_clis_have_no_runpy_double_import_warning():

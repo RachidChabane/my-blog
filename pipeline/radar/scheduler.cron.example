@@ -1,4 +1,4 @@
-# my-blog RADAR engine -- reference crontab (a SECOND daily job beside the essay run).
+# my-blog RADAR engine -- reference crontab (a SECOND job beside the essay run).
 #
 # The essay run is at 09:00 (pipeline/schedule/scheduler.cron.example); the radar run is
 # at 07:00. They are independent: the radar config (pipeline/radar/config.py) points
@@ -13,5 +13,5 @@
 # To be alerted on radar failures, add the owner secret at the top of the crontab:
 #   ALERT_WEBHOOK_URL=https://...
 #
-# RADAR: daily at 07:00 local -- drive one radar slate (and push so CI deploys).
-0 7 * * *  cd <REPO_ROOT> && PIPELINE_GIT_PUSH=1 PIPELINE_MODEL=opus python3 -m pipeline.radar.cron run >> <STATE_DIR>/radar-cron.log 2>&1
+# RADAR: weekdays 1,3,5 at 07:00 local.
+0 7 * * 1,3,5  cd <REPO_ROOT> && PIPELINE_GIT_PUSH=1 python3 -m pipeline.radar.cron run >> <STATE_DIR>/radar-cron.log 2>&1

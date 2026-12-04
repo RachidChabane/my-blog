@@ -1,36 +1,26 @@
-"""Shared judge != author verdict substrate for the writing-rigor judge gates.
+"""Shared judge != author substrate for the judge gates.
 
-G1 (argument-rigor, task 3), G3 (editorial-quality, task 4), and G2 (source-quality,
-task 5) are three LLM-judge gates that must share ONE judge != author substrate, not
-three bespoke implementations. This module is that substrate: a generic FAIL-CLOSED
-verdict parser, a frozen ``JudgeReport`` + a VERDICT-ONLY ``judge_passes`` predicate,
-and a shared dispatch-prompt helper. Tasks 3-6 build their gate CLIs + prompt builders
-on top of it; this module ships NO CLI of its own (it is substrate).
+Argument-rigor, editorial-quality, source-quality and source-independence are LLM-judge
+gates on one substrate: a generic FAIL-CLOSED verdict parser, a frozen ``JudgeReport`` + a
+VERDICT-ONLY ``judge_passes`` predicate, and ``build_judge_prompt``, the prompt of the fresh
+session the engine starts for each judge. This module ships no CLI of its own.
 
-Factored from the proven, frozen patterns in:
-  - ``pipeline/gate/factcheck.py`` (``parse_factcheck_findings`` / ``_claim_from_dict``)
-    -- the fail-closed parser + frozen-report shape;
-  - ``pipeline/prompts/draft.py:_factcheck_section`` -- the judge != author dispatch block.
+The per-item ``required_item_fields`` are a fail-closed PRESENCE backstop ONLY -- a MISSING
+required field RAISES in the parser, but a present-and-FALSE descriptive boolean (e.g.
+source-quality's ``primary=false`` on a legitimately sound SECONDARY source) does NOT
+auto-fail: ``judge_passes`` is VERDICT-ONLY. Each gate supplies its own verdict vocabulary +
+``pass_verdict`` so the vocabularies (supported|unsupported, clean|revision_needed, each
+judge's own) are never conflated. Fact-check stays OFF this substrate: its "every per-item
+boolean must be true" rule is specific to it.
 
-It deliberately does NOT lift factcheck's ``all(c.supported)`` "every per-item boolean
-must be true" rule: that "must be true" semantic is factcheck-specific, and factcheck
-stays OFF this substrate. Here the per-item ``required_item_fields`` are a fail-closed
-PRESENCE backstop ONLY -- a MISSING required field RAISES in the parser, but a
-present-and-FALSE descriptive boolean (e.g. source-quality's ``primary=false`` on a
-legitimately sound SECONDARY source) does NOT auto-fail: ``judge_passes`` is
-VERDICT-ONLY. Each gate supplies its own verdict vocabulary + ``pass_verdict`` so the
-four vocabularies (supported|unsupported vs APPROVED|NEEDS_REVISION vs
-clean|revision_needed vs each judge's own) are NEVER conflated.
+Consumer note: ``item_key`` + ``required_item_fields`` exist for exactly one consumer --
+source-quality's ``claims`` list. Argument/editorial/independence are all ``item_key=None``
+and read any informational list (``issues``/``origins``/``steelman``) from ``report.data``;
+do NOT attach the presence backstop to an OPTIONAL list, because this parser RAISES on an
+absent list (fail-closed).
 
-Consumer note: ``item_key`` + ``required_item_fields`` exist for exactly one current
-consumer -- source-quality's ``claims`` list. Argument/editorial/independence are all
-``item_key=None`` and read any informational list (``issues``/``origins``/``steelman``)
-from ``report.data``; do NOT attach the presence backstop to an OPTIONAL list, because
-this parser RAISES on an absent list (fail-closed), unlike style.py's tolerant ``or []``.
-
-Import-light [MEM: pipeline-stages-import-light-runpy]: no top-level ``..stages`` import,
-no CLI -- so ``import pipeline`` never pulls this in (the wildcard guard
-``test_gate.py:test_import_pipeline_does_not_import_gate_modules`` already covers it).
+Import-light: no top-level ``..stages`` import, no CLI -- so ``import pipeline`` never pulls
+this in (``test_gate.py:test_import_pipeline_does_not_import_gate_modules`` covers it).
 Reuses ``pipeline.contracts.claim_source_map.ContractError`` (one error type).
 """
 from __future__ import annotations
@@ -143,42 +133,37 @@ def judge_passes(report: JudgeReport, *, pass_verdict: str) -> bool:
     return report.verdict == pass_verdict
 
 
-def build_judge_dispatch(
+def build_judge_prompt(
     *,
     role: str,
-    inputs_desc: str,
+    reads: tuple[str | Path, ...],
     out_path: str | Path,
     verdict_schema: str,
-    excludes: str = "the draft prose, the brief, or the fact that you authored this",
+    mandate: str,
 ) -> str:
-    """The canonical judge != author dispatch instruction block (pure, ASCII-only).
+    """The complete prompt of one fresh judge session (pure, ASCII-only).
 
-    Factored from ``pipeline/prompts/draft.py:_factcheck_section`` so the tasks-3-5 prompt
-    builders vary only ``role`` + ``inputs_desc`` + ``out_path`` + ``verdict_schema`` (+
-    ``excludes``). The returned block instructs the stage to dispatch a FRESH
-    general-purpose sub-agent with clean context that does NOT see ``excludes``, is handed
-    ONLY ``inputs_desc``, WRITES ``out_path`` (shaped ``verdict_schema``), and whose verdict
-    the author does NOT override. Callers pass an ABSOLUTE ``out_path`` (D-007: ASCII-only;
-    paths absolute). Indented as 3-space bullets so it nests under a numbered step in the
-    calling prompt (mirrors ``_factcheck_section``'s sub-bullets).
-
-    ``excludes`` DEFAULTS to the original frozen clause ("the draft prose, the brief, or the
-    fact that you authored this"), so the pre-draft consumers (argument, factcheck) render
-    UNCHANGED. The G3 editorial judge (task 4) is the first artifact-reading consumer whose
-    job IS to read the finished draft, so it overrides ``excludes`` to withhold only the FR
-    draft + claim->source map + authorship -- without the override the clause would
-    self-contradict ("does NOT see the draft ... hand it ONLY the EN draft body").
+    The engine starts a new session per judge, so judge != author holds by construction:
+    the judge receives this prompt and none of the author's context. ``reads`` are the
+    ABSOLUTE paths the judge may open, ``mandate`` is what it decides and how, and
+    ``out_path`` is the findings file it writes itself, shaped ``verdict_schema``.
     """
-    out_path = Path(out_path)
+    read_lines = "".join(f"  - {path}\n" for path in reads)
     return (
-        "   - This is a JUDGE != AUTHOR check: do NOT grade your own work. A self-graded\n"
-        "     check rubber-stamps itself and the gate would verify nothing.\n"
-        "   - Dispatch a FRESH general-purpose sub-agent (a new Task with clean context)\n"
-        f"     as the {role}. It does NOT see {excludes}; hand it ONLY {inputs_desc}.\n"
-        "   - The sub-agent WRITES this file (you do NOT write it yourself, and you do NOT\n"
-        "     override its verdict):\n"
-        f"       {out_path}\n"
-        f"     shaped {verdict_schema}\n"
+        f"You are the {role} for a personal engineering blog. You judge work you did not\n"
+        "write, and a gate reads your verdict: nobody edits it afterwards.\n"
+        "\n"
+        "READ ONLY these paths:\n"
+        f"{read_lines}"
+        "Open nothing else: no other file of the run directory, no plan, no earlier\n"
+        "findings. Do not search the web; you judge what is in front of you.\n"
+        "\n"
+        f"{mandate.rstrip()}\n"
+        "\n"
+        "WRITE your findings as ONE JSON object, with the Write tool, to:\n"
+        f"  {Path(out_path)}\n"
+        f"shaped {verdict_schema}\n"
+        "Write that file and no other. Use no emojis.\n"
     )
 
 
@@ -186,5 +171,5 @@ __all__ = [
     "JudgeReport",
     "parse_judge_findings",
     "judge_passes",
-    "build_judge_dispatch",
+    "build_judge_prompt",
 ]

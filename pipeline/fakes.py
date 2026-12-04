@@ -13,17 +13,15 @@ web-search lives here yet — those belong to task 27.
 """
 from __future__ import annotations
 
-import json
 import math
 import re
 import unicodedata
-from datetime import UTC, datetime
 
 import yaml
 
 from .config import PipelineConfig, ensure_cpe_importable
 from .contracts.embedder import PriorTopic
-from .runner import AssembledSlate, SlateResult, _usage_limit_code
+from .runner import AssembledSlate, SlateResult
 
 # Per-stage artifact stubs the fake writes on stage completion. Real content is
 # authored by tasks 24-27; these are just enough to be inspectable.
@@ -117,14 +115,10 @@ class FakeClaudeDriver:
     Parameters
     ----------
     interrupt_after:
-        Stop after this task id (simulate a usage-limit / crash). With
+        Stop after this task id (simulate a crash). With
         ``leave_in_flight=False`` the stage completes (status ``done``, artifacts
         written) before stopping; with ``leave_in_flight=True`` the stage is left
         ``implementing`` with no artifacts (mid-implement interruption).
-    usage_limit:
-        When True an interruption returns the usage-limit exit code (75) and
-        writes the ``plans/USAGE_LIMIT`` sentinel at the path the real loop
-        wrapper expects; when False it returns a generic failure (1).
     leave_in_flight:
         See ``interrupt_after``.
     block_task:
@@ -153,7 +147,6 @@ class FakeClaudeDriver:
         config: PipelineConfig,
         *,
         interrupt_after: str | None = None,
-        usage_limit: bool = True,
         leave_in_flight: bool = False,
         block_task: str | None = None,
         block_argue_attempts: int = 0,
@@ -163,7 +156,6 @@ class FakeClaudeDriver:
     ) -> None:
         self.config = config
         self.interrupt_after = interrupt_after
-        self.usage_limit = usage_limit
         self.leave_in_flight = leave_in_flight
         self.block_task = block_task
         self.block_argue_attempts = block_argue_attempts
@@ -190,7 +182,7 @@ class FakeClaudeDriver:
 
             if self.block_task == tid:  # simulate a blocking M-4 gate
                 state.set_status(tid, "blocked", block_reason="fake gate failure")
-                return SlateResult(1, False, False)  # publish never runs
+                return SlateResult(1, False)  # publish never runs
 
             if tid == "argue" and self.block_argue_attempts:
                 # block-then-pass on a blocking G1 argument-rigor gate: first N reaches, then pass
@@ -199,36 +191,30 @@ class FakeClaudeDriver:
                     state.set_status(
                         tid, "blocked", block_reason="fake argument-rigor gate failure"
                     )
-                    return SlateResult(1, False, False)  # draft never runs
+                    return SlateResult(1, False)  # draft never runs
 
             if tid == "draft" and self.block_draft_attempts:
                 # block-then-pass: a blocking M-4 gate on the first N reaches, then pass
                 self._draft_runs += 1
                 if self._draft_runs <= self.block_draft_attempts:
                     state.set_status(tid, "blocked", block_reason="fake M-4 gate failure")
-                    return SlateResult(1, False, False)  # publish never runs
+                    return SlateResult(1, False)  # publish never runs
 
             state.set_status(tid, "implementing")
 
             if self.interrupt_after == tid and self.leave_in_flight:
-                # mid-implement interruption: leave status=implementing, no artifacts
-                self._maybe_sentinel(slate, tid)
-                return self._interrupted_result()
+                # mid-stage interruption: leave status=implementing, no artifacts
+                return SlateResult(1, False)
 
             self._write_artifacts(slate, tid)
             state.set_status(tid, "done")
 
-            if self.interrupt_after == tid:  # completed this stage, then hit the cap
-                self._maybe_sentinel(slate, tid)
-                return self._interrupted_result()
+            if self.interrupt_after == tid:  # completed this stage, then stopped
+                return SlateResult(1, False)
 
-        return SlateResult(0, True, False)
+        return SlateResult(0, True)
 
     # -- helpers ----------------------------------------------------------
-
-    def _interrupted_result(self) -> SlateResult:
-        code = _usage_limit_code() if self.usage_limit else 1
-        return SlateResult(code, False, self.usage_limit)
 
     def _write_artifacts(self, slate: AssembledSlate, tid: str) -> None:
         task_dir = slate.plans_dir / f"task-{tid}"
@@ -266,21 +252,6 @@ class FakeClaudeDriver:
 
         state.set_status("research", "done")
         state.set_status("select", "done")
-
-    def _maybe_sentinel(self, slate: AssembledSlate, tid: str) -> None:
-        if not self.usage_limit:
-            return
-        # Mirror cpe's `_write_usage_limit_sentinel` JSON shape so a real loop
-        # wrapper would find + parse it. `hit_at` wall-clock is never asserted.
-        sentinel = {
-            "reset_at": None,
-            "hit_at": datetime.now(UTC).isoformat(),
-            "task_id": tid,
-            "message": "fake usage limit",
-        }
-        (slate.plans_dir / "USAGE_LIMIT").write_text(
-            json.dumps(sentinel, indent=2), encoding="utf-8"
-        )
 
 
 # ---------------------------------------------------------------------------

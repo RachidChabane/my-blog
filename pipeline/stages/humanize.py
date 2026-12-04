@@ -1,15 +1,13 @@
 """Humanize stage — style-findings parser + the deterministic no-emoji gate.
 
-The humanize step (writing-flow.md section 5, role 4b) is an AGENT loop, not a Python
-orchestrator: the deterministic voice rules (``pipeline/voice/rules.py``) and a fresh
-reader-judge sub-agent (``pipeline/voice/judge.py``) FLAG prose a reader would not take
-for a person's (they do not rewrite), a SEPARATE revise agent applies the fixes, and the
-checks run again -- up to ``MAX_HUMANIZE_ROUNDS``. That loop lives in the draft prompt
-(``pipeline/prompts/draft.py``); see the plan section 2.1 for why it is prompt-encoded
-rather than backed by a fake seam.
+The humanize step (writing-flow.md section 5, role 4b) is a loop the engine drives
+(``pipeline/engine/essay.py``): the deterministic voice rules (``pipeline/voice/rules.py``)
+and a fresh reader-judge session (``pipeline/voice/judge.py``) FLAG prose a reader would
+not take for a person's (they do not rewrite), a SEPARATE revise session applies the
+fixes, and the checks run again, up to ``PipelineConfig.max_revise_rounds`` times.
 
-This module owns the DETERMINISTIC, testable parts the agent shells out to (and that
-task 26's blocking style gate reuses):
+This module owns the DETERMINISTIC, testable parts the author session shells out to (and
+that the blocking style gate reuses):
 
 - ``parse_style_findings`` / ``style_passes`` / ``style_findings_problems`` consume the
   reader judge's findings JSON (``verdict`` + ``issues[]``); only ``clean`` passes. The
@@ -33,11 +31,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..contracts.claim_source_map import ContractError
-
-# OQ-14b PLACEHOLDER — the number of humanize flag->revise->recheck rounds before the
-# draft stops trying. Independent of cpe's caps.max_review_rounds (which bounds the
-# plan-review loop). Embedded in the draft prompt (pipeline/prompts/draft.py).
-MAX_HUMANIZE_ROUNDS = 3
 
 # Astral-plane emoji range (plan section 2.5). Covers emoticons, pictographs,
 # transport, supplemental, extended-A and regional indicators. Single-char class so
@@ -340,7 +333,6 @@ if __name__ == "__main__":
 
 
 __all__ = [
-    "MAX_HUMANIZE_ROUNDS",
     "StyleIssue",
     "StyleReport",
     "parse_style_findings",

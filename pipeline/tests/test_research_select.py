@@ -23,8 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline import build_research_prompt, build_select_prompt, editorial_stage_descriptions
-from pipeline.config import PipelineConfig
+from pipeline import build_research_prompt, build_select_prompt
 from pipeline.contracts.claim_source_map import (
     Claim,
     ClaimSourceMap,
@@ -407,11 +406,20 @@ def test_24_research_prompt_substrings_deterministic_no_emoji():
     assert prompt.isascii()  # ASCII-only => no emoji in the prompt itself
 
 
+_DEDUP_REPORT = "chosen_topic_id: topic-b\nfallback_topic_ids: [topic-c]"
+
+
+def _select_prompt() -> str:
+    return build_select_prompt(
+        repo_root=_ABS_REPO, run_dir=_ABS_RUN, dedup_report=_DEDUP_REPORT
+    )
+
+
 def test_25_select_prompt_substrings_no_emoji():
-    prompt = build_select_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
+    prompt = _select_prompt()
     for needle in [
         "/abs/repo/pipeline/runs/run-1/plans/task-research/candidates.json",
-        "select dedup --run-dir",
+        "     chosen_topic_id: topic-b\n     fallback_topic_ids: [topic-c]\n",
         "/abs/repo/pipeline/runs/run-1/plans/task-select/brief.md",
         "chosen_topic_id",
         "fallback_topic_ids",
@@ -420,8 +428,6 @@ def test_25_select_prompt_substrings_no_emoji():
         "validate-brief",
         "fallback shortlist",
         "claim->source",
-        "--memory",
-        "pipeline/memory/topic_memory.json",
         "LESSON DAY",
         "central explanatory claim",
     ]:
@@ -430,17 +436,13 @@ def test_25_select_prompt_substrings_no_emoji():
     assert prompt.isascii()
 
 
-def test_26_prompts_absolute_paths_and_composition_seam():
+def test_26_prompts_use_absolute_paths_and_the_engine_runs_dedup():
     research = build_research_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
-    select = build_select_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
+    select = _select_prompt()
     assert "PYTHONPATH=/abs/repo" in research
     assert "PYTHONPATH=/abs/repo" in select
-    config = PipelineConfig(repo_root=_ABS_REPO)
-    descriptions = editorial_stage_descriptions(config, _ABS_RUN)
-    # task 25 added "draft"; task 3 added "argue"; task 27 adds "publish" to the seam.
-    assert set(descriptions) == {"research", "select", "argue", "draft", "publish"}
-    assert descriptions["research"] == research
-    assert descriptions["select"] == select
+    assert "select dedup" not in select  # the engine ran it; the prompt carries the result
+    assert "WORK LEAN" in research
 
 
 # ---------------------------------------------------------------------------

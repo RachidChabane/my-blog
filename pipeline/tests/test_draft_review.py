@@ -5,12 +5,12 @@ secret. These lock the MECHANICS the live draft agent shells out to — frontmat
 FR/EN parity (``draft.py``), claim->source completeness -> the cpe-parseable verdict
 (``review.py``), the style-findings parser + the no-emoji scan (``humanize.py``) — and
 that the prompt strings carry the right instructions/paths. They do NOT prove a live
-agent obeys the prompt or that the reader judge runs; that path is only exercisable
-in a real tmux run (the stated boundary in ``test_research_select.py``).
+session obeys its prompt; that path is only exercisable in a real tmux run (the stated
+boundary in ``test_research_select.py``).
 
 Import convention (review-1.md I1): stage symbols are imported DIRECTLY from
 ``pipeline.stages.{draft,review,humanize}`` (as ``test_research_select.py`` does); only
-the prompt builders + the composition seam come from ``pipeline``. Re-exporting stage
+the prompt builders come from ``pipeline``. Re-exporting stage
 symbols from ``pipeline/__init__.py`` would reintroduce the runpy double-import warning
 the import-light ``stages`` package avoids — locked by
 ``test_stage_clis_have_no_runpy_double_import_warning`` below.
@@ -25,12 +25,15 @@ from pathlib import Path
 
 import pytest
 
-from pipeline import build_draft_prompt, build_revise_prompt, editorial_stage_descriptions
-from pipeline.config import PipelineConfig
+from pipeline import (
+    build_draft_prompt,
+    build_editorial_judge_prompt,
+    build_evidence_judge_prompt,
+    build_revise_prompt,
+)
 from pipeline.contracts.claim_source_map import ClaimSourceMap, ContractError
 from pipeline.stages.draft import DraftDoc, validate_draft_pair, validate_draft_run
 from pipeline.stages.humanize import (
-    MAX_HUMANIZE_ROUNDS,
     find_emoji,
     fr_diacritic_violations,
     house_style_violations,
@@ -307,30 +310,33 @@ def test_draft_prompt_deterministic_and_ascii():
     assert p1.isascii()  # ASCII-only => no emoji in the prompt itself (D-007)
 
 
+_DRAFT_DIR = "/abs/repo/pipeline/runs/run-1/plans/task-draft"
+_FINDINGS_FILES = (
+    "factcheck-fr.json",
+    "factcheck-en.json",
+    "source_quality.json",
+    "editorial.json",
+    "style-fr.json",
+    "style-en.json",
+)
+
+
 def test_draft_prompt_substrings():
     p = build_draft_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
     for needle in [
         "/abs/repo/pipeline/runs/run-1/plans/task-select/brief.md",
-        # task 3: the draft consumes the surviving argument (argue cannot regress to decorative)
+        # the draft consumes the surviving argument (argue cannot regress to decorative)
         "/abs/repo/pipeline/runs/run-1/plans/task-argue/argument.json",
         "strengthened_argument",
-        "/abs/repo/pipeline/runs/run-1/plans/task-draft/draft-fr.md",
-        "/abs/repo/pipeline/runs/run-1/plans/task-draft/draft-en.md",
-        "/abs/repo/pipeline/runs/run-1/plans/task-draft/claim_source_map.json",
+        f"{_DRAFT_DIR}/draft-fr.md",
+        f"{_DRAFT_DIR}/draft-en.md",
+        f"{_DRAFT_DIR}/claim_source_map.json",
         "/abs/repo/pipeline/house_style.md",
         "claim->source",
-        "reader judge",
-        "READER JUDGE (fr)",
-        "READER JUDGE (en)",
-        "/abs/repo/pipeline/voice/cache/fr",
-        "/abs/repo/pipeline/voice/cache/en",
         "python3 -m pipeline.voice.rules check",
         "draft-fr.md --collection articles --lang fr",
         "draft-en.md --collection articles --lang en",
-        "python3 -m pipeline.stages.humanize verdict",
         "CITATIONS FOLLOW THE POINT",
-        "JUDGE != AUTHOR",
-        "separate revise step",
         "## Verdict: APPROVED",
         "NEEDS_REVISION",
         "parallel",
@@ -342,33 +348,11 @@ def test_draft_prompt_substrings():
         "python3 -m pipeline.stages.review check",
         "python3 -m pipeline.stages.humanize scan",
         "PYTHONPATH=/abs/repo",
-        # fact-check PRODUCER step (task 26 / FR-C1) — judge != author
-        "/abs/repo/pipeline/runs/run-1/plans/task-draft/factcheck-fr.json",
-        "/abs/repo/pipeline/runs/run-1/plans/task-draft/factcheck-en.json",
-        "python3 -m pipeline.gate.factcheck",
-        "supported",
-        "separate sub-agent",  # the judge != author separation
-        "does not see the draft",
         "[s1]",  # the pinned [sN] citation convention the grounding gate keys on
-        # G3 editorial-quality PRODUCER step (task 4) -- judge != author, EN-only. All five
-        # needles sit on single rendered lines (build_judge_dispatch wraps some phrases, so
-        # avoid spanned spans like "FINISHED ARTICLE AS AN ARTICLE"): un-flattened `in p`.
-        "/abs/repo/pipeline/runs/run-1/plans/task-draft/editorial.json",  # out_path
-        "python3 -m pipeline.gate.editorial",  # the gate shell-out
-        '"publishable"',  # verdict vocab (in verdict_schema)
-        "editorial judge",  # the dispatched role
-        "judge the article's CRAFT",  # the G3 != G1 mandate boundary bullet
-        # G2 source-quality PRODUCER step (task 5) -- judge != author, sources-only (no prose)
-        "/abs/repo/pipeline/runs/run-1/plans/task-draft/source_quality.json",  # out_path
-        "python3 -m pipeline.gate.source_quality",  # the gate shell-out
-        "source-quality judge",  # the dispatched role
-        '"unsound"',  # verdict vocab (in verdict_schema, on one line: "sound"|"unsound")
-        "ALONGSIDE the fact-check",  # the G2-alongside-factcheck framing
-        "INDEPENDENT corroboration",  # the corroboration dimension
-        # difficulty rating: the rubric is READ (path) + the frontmatter key + the gate
-        "/abs/repo/pipeline/difficulty_rubric.md",  # the versioned rubric, read every run
-        "difficulty: <integer 1-5>",  # the frontmatter key spec
-        "choose the HIGHER",  # the rubric's round-toward-the-reader rule
+        # difficulty rating: the rubric is READ (path) + the frontmatter key
+        "/abs/repo/pipeline/difficulty_rubric.md",
+        "difficulty: <integer 1-5>",
+        "choose the HIGHER",
         # LESSON MODE (no-news days): keyed on the brief's lesson- topic_id prefix
         "LESSON MODE",
         "lesson-",
@@ -376,8 +360,7 @@ def test_draft_prompt_substrings():
         "## Quiz",
         "<details><summary>",
         "DIAGRAM",
-        # DOSSIER body constructs (the two-column documentation reading surface): the
-        # prompt must teach callouts, the verdict pair, GFM tables, and ## sections,
+        # DOSSIER body constructs: callouts, the verdict pair, GFM tables, ## sections,
         # plus the faithfulness guards (INFERRED is source-free; placement; parity).
         "CALLOUT: a blockquote",
         "contents rail",
@@ -386,41 +369,70 @@ def test_draft_prompt_substrings():
         "VERDICT PAIR",
         "[!CONFIRMED]",
         "[!INFERRED]",
-        "SOURCE-FREE BY CONSTRUCTION",  # the INFERRED card carries no [sN]
+        "SOURCE-FREE BY CONSTRUCTION",
         "GFM table",
-        "NEVER opens the body",  # the dek-placement guard
+        "NEVER opens the body",
     ]:
         assert needle in p, f"draft prompt missing {needle!r}"
     for banned in ("style-auditor", "citations precede prose", "I think"):
         assert banned not in p, f"draft prompt still contains {banned!r}"
-    assert "Nine gates BLOCK this task" in p  # +difficulty-rating on top of the eight
-    # the round cap is interpolated into the humanize section (asserted in context, not
-    # as a bare '2' which would also match paths / 's2'). Use a distinctive value.
-    p7 = build_draft_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN, max_humanize_rounds=7)
-    assert "up to 7 round" in p7
-    assert "up to 7 round" not in p  # the default differs from 7
-    assert f"up to {MAX_HUMANIZE_ROUNDS} round" in p  # default == the canonical constant
 
 
-def test_revise_prompt_separation():
-    r = build_revise_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN, lang="fr")
+def test_author_prompt_dispatches_no_judge_and_names_no_findings_file():
+    """Judge != author by construction: the author session is told judges come after it,
+    and is given neither a judge to dispatch nor a findings path to write."""
+    p = build_draft_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
+    assert "Do not dispatch sub-agents" in p
+    assert "do not write any findings file" in p
+    for name in _FINDINGS_FILES:
+        assert name not in p, f"author prompt names the findings file {name!r}"
+    assert "pipeline.gate." not in p  # the engine runs the gates, not the author
+
+
+def test_evidence_judge_prompt_reads_one_payload_and_writes_three_files():
+    evidence = Path(f"{_DRAFT_DIR}/evidence.json")
+    p = build_evidence_judge_prompt(run_dir=_ABS_RUN, evidence_path=evidence)
+    assert p.isascii()
+    assert f"  - {evidence}\n" in p
+    for name in ("factcheck-fr.json", "factcheck-en.json", "source_quality.json"):
+        assert f"{_DRAFT_DIR}/{name}" in p
+    for needle in [
+        '"verdict": "supported"|"unsupported"',
+        '"verdict": "sound"|"unsound"',
+        "INDEPENDENT corroboration",
+        "Open nothing else",
+    ]:
+        assert needle in p, f"evidence judge prompt missing {needle!r}"
+    # the judge never sees the prose it would otherwise be tempted to grade
+    assert "draft-fr.md" not in p and "draft-en.md" not in p
+
+
+def test_editorial_judge_prompt_reads_brief_and_en_draft_only():
+    p = build_editorial_judge_prompt(run_dir=_ABS_RUN)
+    assert p.isascii()
+    listed = [line.strip() for line in p.splitlines() if line.startswith("  - /")]
+    assert listed == [
+        "- /abs/repo/pipeline/runs/run-1/plans/task-select/brief.md",
+        f"- {_DRAFT_DIR}/draft-en.md",
+    ]
+    assert f"{_DRAFT_DIR}/editorial.json" in p
+    assert '"verdict": "publishable"|"thin"' in p
+    assert "FINISHED ARTICLE AS AN ARTICLE" in p  # the G3 != G1 mandate boundary
+
+
+def test_revise_prompt_carries_the_gate_reports_and_keeps_judges_separate():
+    r = build_revise_prompt(
+        repo_root=_ABS_REPO, run_dir=_ABS_RUN, gate_reports="[style-fr]\nverdict is 'x'"
+    )
     assert r.isascii()
-    assert "/abs/repo/pipeline/runs/run-1/plans/task-draft/style-fr.json" in r
-    assert "/abs/repo/pipeline/runs/run-1/plans/task-draft/draft-fr.md" in r
+    assert "[style-fr]\nverdict is 'x'" in r
+    assert f"{_DRAFT_DIR}/draft-fr.md" in r and f"{_DRAFT_DIR}/draft-en.md" in r
+    assert f"{_DRAFT_DIR}/claim_source_map.json" in r
     assert "suggested_fix" in r
-    assert "rewrite" in r.lower()
-    assert "reader judge" in r
-    assert "style-auditor" not in r
-    assert "do not re-audit" in r  # the judge != editor separation
-    assert "no emoji" in r.lower()
-
-
-def test_editorial_stage_descriptions_includes_draft():
-    config = PipelineConfig(repo_root=_ABS_REPO)
-    descriptions = editorial_stage_descriptions(config, _ABS_RUN)
-    # task 3 added "argue"; task 27 adds "publish" to the composition seam.
-    assert set(descriptions) == {"research", "select", "argue", "draft", "publish"}
-    assert descriptions["draft"] == build_draft_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
+    assert "Never edit a findings file" in r  # the judge != editor separation
+    assert "Never fabricate support" in r
+    assert "python3 -m pipeline.stages.review check" in r
+    assert "no emojis" in r.lower()
 
 
 # ---------------------------------------------------------------------------

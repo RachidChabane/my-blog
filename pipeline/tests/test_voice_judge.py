@@ -1,4 +1,4 @@
-"""Tests for the reader judge: the dispatch block and the verdict re-check."""
+"""Tests for the reader judge: its session prompt and the verdict re-check."""
 
 from __future__ import annotations
 
@@ -12,36 +12,36 @@ from ..stages.humanize import parse_style_findings
 from ..voice.judge import (
     READER_JUDGE_MAX_ISSUES,
     READER_VERDICT_SCHEMA,
-    build_reader_judge_dispatch,
+    build_reader_judge_prompt,
     reader_verdict_problems,
 )
 from ..voice.references import REFERENCES_MIN_READ
 
 REPO = Path("/abs/repo")
+TEXT = Path("/abs/run/plans/task-draft/draft-fr.md")
 OUT = Path("/abs/run/plans/task-draft/style-fr.json")
 
 
-def _dispatch(lang: str = "fr") -> str:
-    return build_reader_judge_dispatch(
-        repo_root=REPO, text_desc="the fr draft as a finished post", out_path=OUT, lang=lang
-    )
+def _prompt(lang: str = "fr") -> str:
+    return build_reader_judge_prompt(repo_root=REPO, text_path=TEXT, out_path=OUT, lang=lang)
 
 
-def test_dispatch_is_ascii_and_deterministic():
-    assert _dispatch().isascii()
-    assert _dispatch() == _dispatch()
+def test_prompt_is_ascii_and_deterministic():
+    assert _prompt().isascii()
+    assert _prompt() == _prompt()
 
 
 @pytest.mark.parametrize("lang", ["fr", "en"])
-def test_dispatch_names_the_language_reference_dir(lang):
-    text = _dispatch(lang)
+def test_prompt_names_the_language_reference_dir(lang):
+    text = _prompt(lang)
     assert f"/abs/repo/pipeline/voice/cache/{lang}" in text
     other = "en" if lang == "fr" else "fr"
     assert f"/abs/repo/pipeline/voice/cache/{other}" not in text
 
 
-def test_dispatch_names_house_style_out_path_and_schema():
-    text = _dispatch()
+def test_prompt_names_text_house_style_out_path_and_schema():
+    text = _prompt()
+    assert str(TEXT) in text
     assert "/abs/repo/pipeline/house_style.md" in text
     assert str(OUT) in text
     assert READER_VERDICT_SCHEMA in text
@@ -51,12 +51,20 @@ def test_dispatch_names_house_style_out_path_and_schema():
     assert f"most {READER_JUDGE_MAX_ISSUES}." in text
 
 
-def test_dispatch_carries_the_excludes_clause():
-    text = _dispatch()
-    excluded_items = ("the brief", "the claim->source map", "the other language")
-    for excluded in (*excluded_items, "earlier findings"):
-        assert excluded in text
-    assert "authored this" in text
+def test_prompt_lets_the_judge_read_three_paths_and_nothing_else():
+    text = _prompt()
+    listed = [line.strip() for line in text.splitlines() if line.startswith("  - /")]
+    assert listed == [
+        f"- {TEXT}",
+        "- /abs/repo/pipeline/house_style.md",
+        "- /abs/repo/pipeline/voice/cache/fr",
+    ]
+    assert "Open nothing else" in text
+    assert "claim_source_map" not in text and "brief.md" not in text
+
+
+def test_clean_is_stated_as_a_normal_outcome():
+    assert "'clean' with no issues\n  is a normal outcome" in _prompt()
 
 
 def test_verdict_schema_matches_what_the_parser_accepts():

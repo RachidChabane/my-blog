@@ -1,14 +1,9 @@
-"""Offline tests for task 3: the G1 argument-rigor gate + prompt + composition binding.
+"""Offline tests for the argue stage: the G1 argument-rigor gate and the two judge prompts.
 
-Deterministic MECHANISM only (mirrors test_gate.py) -- no live LLM / sub-agent, no
-network, no secret. The verdict PARSER is already proven in test_judge_substrate.py (with
-_ARG_VERDICTS); here we prove the GATE WIRING (the argument verdict vocabulary +
-pass_verdict='defensible' + the 3 block paths) end-to-end via subprocess, the prompt's
-determinism/ASCII/substrings, and that editorial_stage_descriptions binds the 'argue' key.
-
-Import-light is already guarded by test_gate.py:test_import_pipeline_does_not_import_gate_modules
-(it covers pipeline.gate.argument + pipeline.gate.judge); if build_argue_prompt regresses to
-a module-top judge import, that test fails. No new guard duplicated here.
+Deterministic MECHANISM only (mirrors test_gate.py) -- no live LLM, no network, no secret.
+The verdict PARSER is proven in test_judge_substrate.py; here we prove the GATE WIRING (the
+argument verdict vocabulary + pass_verdict='defensible' + the 3 block paths) end-to-end via
+subprocess, and what each judge prompt lets its judge read and asks it to decide.
 """
 from __future__ import annotations
 
@@ -17,11 +12,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from pipeline import PipelineConfig, build_argue_prompt, editorial_stage_descriptions
+from pipeline import build_argument_judge_prompt, build_independence_judge_prompt
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_ABS_REPO = Path("/abs/repo")
-_ABS_RUN = Path("/abs/repo/pipeline/runs/run-1")
+_ARGUE_DIR = Path("/abs/repo/pipeline/runs/run-1/plans/task-argue")
+_THESIS = _ARGUE_DIR / "thesis.json"
+_SOURCES = _ARGUE_DIR / "sources.json"
+_ARGUMENT = _ARGUE_DIR / "argument.json"
+_INDEPENDENCE = _ARGUE_DIR / "independence.json"
 
 
 def _cli(run_dir: Path) -> subprocess.CompletedProcess[str]:
@@ -71,47 +69,53 @@ def test_argument_gate_blocks_on_unparseable(tmp_path):
     assert "invalid argument findings" in bad.stdout
 
 
-def test_argue_prompt_deterministic_and_ascii():
-    p1 = build_argue_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
-    p2 = build_argue_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
-    assert p1 == p2
-    assert p1.isascii()  # D-007: no emoji in the prompt itself
+def _argument_prompt() -> str:
+    return build_argument_judge_prompt(thesis_path=_THESIS, out_path=_ARGUMENT)
 
 
-def test_argue_prompt_substrings():
-    p = build_argue_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
-    # Flatten first: build_judge_dispatch wraps some phrases across a newline + indent
-    # (judge.py:171-172 emits "...you do NOT\n     override its verdict"), so assert against
-    # the whitespace-collapsed copy -- mirrors test_judge_substrate.py:266-277. The absolute
-    # paths and PYTHONPATH=/abs/repo needles carry no internal whitespace, so flattening leaves
-    # them intact; it also immunizes every dispatch-derived needle against future line-wrap drift.
-    flat = " ".join(p.split())
+def _independence_prompt() -> str:
+    return build_independence_judge_prompt(sources_path=_SOURCES, out_path=_INDEPENDENCE)
+
+
+def test_argue_prompts_deterministic_and_ascii():
+    for build in (_argument_prompt, _independence_prompt):
+        assert build() == build()
+        assert build().isascii()  # D-007: no emoji in the prompt itself
+
+
+def test_argument_judge_prompt_substrings():
+    prompt = _argument_prompt()
     for needle in [
-        "/abs/repo/pipeline/runs/run-1/plans/task-select/brief.md",
-        "/abs/repo/pipeline/runs/run-1/plans/task-argue/argument.json",
+        str(_THESIS),
+        str(_ARGUMENT),
+        "argument-rigor judge",
         "STEELMAN", "STRONGEST ATTACK", "RECONCILE",
         "strengthened_argument",                 # in the verdict schema
-        '"verdict": "defensible"',               # the verdict vocabulary
+        '"verdict": "defensible"|"weak"',        # the verdict vocabulary
         "THESIS AS A CLAIM",                     # mandate boundary (G1 != G3)
-        "not this one",                          # craft is the editorial gate's job
-        "FRESH general-purpose sub-agent",       # judge != author (from build_judge_dispatch)
-        "do NOT override its verdict",           # spans a newline in dispatch -> needs the flatten
-        "PYTHONPATH=/abs/repo",
-        "python3 -m pipeline.gate.argument",
-        # G4 source-independence PRODUCER step (task 6) -- a SECOND judge, argue-scoped
-        "/abs/repo/pipeline/runs/run-1/plans/task-argue/independence.json",  # independence out_path
-        "/abs/repo/pipeline/runs/run-1/plans/task-research/candidates.json",  # candidates read
-        "source-independence judge",                 # the dispatched role
-        '"verdict": "independent"',                  # the independence verdict vocabulary
-        "single_origin",                             # the blocking verdict word
-        "distinct registrable domains",              # the deterministic backstop framing
-        "python3 -m pipeline.gate.independence",     # the second gate shell-out
+        "nobody edits it afterwards",            # the verdict is the judge's alone
     ]:
-        assert needle in flat, f"argue prompt missing {needle!r}"
-    assert "TWO gates BLOCK this task" in flat  # task 6: argument-rigor + source-independence
+        assert needle in prompt, f"argument judge prompt missing {needle!r}"
 
 
-def test_editorial_descriptions_binds_argue():
-    config = PipelineConfig(repo_root=_ABS_REPO)
-    descriptions = editorial_stage_descriptions(config, _ABS_RUN)
-    assert descriptions["argue"] == build_argue_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
+def test_independence_judge_prompt_substrings():
+    prompt = _independence_prompt()
+    for needle in [
+        str(_SOURCES),
+        str(_INDEPENDENCE),
+        "source-independence judge",
+        '"verdict": "independent"|"single_origin"',
+        "is a COUNT, not independence",
+    ]:
+        assert needle in prompt, f"independence judge prompt missing {needle!r}"
+
+
+def test_each_argue_judge_reads_only_its_own_payload():
+    """Judge isolation: neither judge is pointed at the brief, the candidates file or the
+    other judge's files -- the engine hands each one a payload built for it."""
+    argument, independence = _argument_prompt(), _independence_prompt()
+    assert str(_SOURCES) not in argument and str(_INDEPENDENCE) not in argument
+    assert str(_THESIS) not in independence and str(_ARGUMENT) not in independence
+    for prompt in (argument, independence):
+        assert "brief.md" not in prompt and "candidates.json" not in prompt
+        assert "Open nothing else" in prompt

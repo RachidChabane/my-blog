@@ -1,6 +1,7 @@
-"""Radar stage prompt builders + the radar stage-description composition seam.
+"""Radar prompt builders: one pure function per session ``pipeline.radar.program`` starts.
 
-The radar analog of ``pipeline/prompts``. Three stages: research -> draft -> publish.
+The radar analog of ``pipeline/prompts``: research, the draft author, and the revise
+session (the reader judges come from ``pipeline.voice.judge``; publish needs no model).
 The research bar is the INVERSE of the essay bar: releases, spec revisions, version
 bumps, and new tools ARE the point here (the essay pipeline discards them as "a minor
 version bump"). The draft mandates the schema/code/impact section contract. All paths are
@@ -11,8 +12,6 @@ emojis, no em-dashes (D-007 + owner directive).
 from __future__ import annotations
 
 from pathlib import Path
-
-from ..config import PipelineConfig
 
 
 def build_radar_research_prompt(
@@ -48,7 +47,7 @@ def build_radar_research_prompt(
         "inference/serving. Unlike the essay pipeline, a release, a spec revision, a\n"
         "version bump, or a new tool IS exactly what belongs here -- this is the 'what\n"
         "shipped THIS WEEK an AI engineer must know' feed.\n\n"
-        "FRESHNESS IS THE WHOLE POINT (this is a daily radar, not a recap):\n"
+        "FRESHNESS IS THE WHOLE POINT (this is a radar, not a recap):\n"
         "  - Strongly prefer developments from the LAST ~7 DAYS. Reach back to ~2 weeks\n"
         "    ONLY for something still genuinely current and uncovered. Anything older\n"
         "    than ~2 weeks is NOT radar material, however important -- it is old news the\n"
@@ -77,6 +76,10 @@ def build_radar_research_prompt(
         "Anthropic / Claude development MUST carry the 'Claude' tag. Add 1-2 topical tags\n"
         "(e.g. 'agents', 'evals', 'rag') alongside the proper-name tags. 2-5 tags total.\n"
         "No emojis, no em-dashes (use ' - ').\n\n"
+        "WORK LEAN: every turn re-reads the whole conversation. Ask each search and each\n"
+        "fetch for the specific passage you need, write a confirmed source's excerpt to\n"
+        "the file below as soon as you have it, and stop once the best candidate has its\n"
+        "two independent sources.\n\n"
         f"Write the chosen candidate (ranked list, best first) to: {out}\n"
         "Each candidate: {topic_id, kind, title, summary, why_relevant, tags[], "
         "schema_facts, sources:[{label,url,date,excerpt}]}.\n"
@@ -101,27 +104,10 @@ def _radar_cmd(repo_root: Path, run_dir: Path, verb: str) -> str:
 
 
 def build_radar_draft_prompt(*, repo_root: Path, run_dir: Path) -> str:
-    # lazy: keep prompts import-light
-    from ..stages.humanize import MAX_HUMANIZE_ROUNDS
-    from ..voice.judge import build_reader_judge_dispatch
-
     repo_root, run_dir = Path(repo_root), Path(run_dir)
     p = _radar_paths(run_dir)
     house_style = repo_root / "pipeline" / "house_style.md"
     check = _radar_cmd(repo_root, run_dir, "check")
-    judges = "".join(
-        f"   READER JUDGE ({lang}):\n"
-        + build_reader_judge_dispatch(
-            repo_root=repo_root,
-            text_desc=(
-                f"the title_{lang}, summary_{lang} and body_{lang} fields of {p['entry']} "
-                "as a finished short post"
-            ),
-            out_path=p[f"style_{lang}"],
-            lang=lang,
-        )
-        for lang in ("fr", "en")
-    )
     return (
         "STAGE: Radar draft (bilingual FR+EN).\n\n"
         f"You run with cwd = the run dir, INSIDE the repo at repo_root: {repo_root}\n\n"
@@ -167,71 +153,46 @@ def build_radar_draft_prompt(*, repo_root: Path, run_dir: Path) -> str:
         "   {translationKey, kind, tags:[..], slug_fr, slug_en, title_fr, title_en,\n"
         "    summary_fr, summary_en, body_fr, body_en, sources:[{label,url,date,excerpt}]}\n"
         "   (date is the source's publish date as DD-MM-YYYY; >= 2 sources).\n\n"
-        "4. VOICE -- the brief must read as written by a person. First the deterministic\n"
-        "   rules (structure, title shape, opinion-marker and attribution counts, a\n"
-        "   citation repeated inside a paragraph, a heading recent briefs already used).\n"
-        "   Fix entry.json until this prints OK:\n"
+        "4. VOICE RULES (deterministic: structure, title shape, opinion-marker and\n"
+        "   attribution counts, a citation repeated inside a paragraph, a heading recent\n"
+        "   briefs already used). Fix entry.json until this prints OK:\n"
         f"     {check}\n"
         "   A rule is met by writing the sentence a person would have written, never by\n"
-        "   swapping the counted word for a synonym.\n"
-        + judges
-        + "   FOR EITHER LANGUAGE, when a verdict is not 'clean': rewrite the flagged\n"
-        "   passages in entry.json in the author's voice (each suggested_fix says what to\n"
-        "   change; the wording is yours; every fact and citation stays), re-run the\n"
-        "   check, then dispatch a NEW reader judge for that language -- up to\n"
-        f"   {MAX_HUMANIZE_ROUNDS} rounds. The judge's last verdict stands; never argue a\n"
-        "   flag away. The publish stage refuses an entry without two 'clean' verdicts.\n"
+        "   swapping the counted word for a synonym.\n\n"
+        "AFTER YOU: a fresh reader judge per language reads the brief and decides whether\n"
+        "it reads as written by a person. Do not dispatch sub-agents, do not judge your\n"
+        "own work and do not write any findings file.\n"
     )
 
 
-def build_radar_publish_prompt(*, repo_root: Path, run_dir: Path) -> str:
+def build_radar_revise_prompt(*, repo_root: Path, run_dir: Path, problems: str) -> str:
+    """A fresh author session that fixes what the check or the reader judges reported."""
     repo_root, run_dir = Path(repo_root), Path(run_dir)
     p = _radar_paths(run_dir)
-    cmd = _radar_cmd(repo_root, run_dir, "publish")
+    house_style = repo_root / "pipeline" / "house_style.md"
+    check = _radar_cmd(repo_root, run_dir, "check")
     return (
-        "STAGE: Radar publish.\n\n"
+        "STAGE: Radar revise -- the bilingual brief below is blocked. Fix it.\n\n"
         f"You run with cwd = the run dir, INSIDE the repo at repo_root: {repo_root}\n\n"
-        f"The draft wrote the structured entry to {p['entry']} and the reader judges\n"
-        f"wrote {p['style_fr'].name} and {p['style_en'].name} beside it. Publish it\n"
-        "(project + validate BOTH languages + write BOTH or NEITHER into\n"
-        "src/content/radar + append the radar topic memory) by shelling out to the\n"
-        "deterministic publish stage:\n\n"
-        f"  {cmd}\n\n"
-        "Fix any reported structural or voice-rule problem in entry.json and re-run\n"
-        "until it prints the two published paths. A reader-judge verdict is never\n"
-        "edited: a missing or non-clean verdict means the draft stage is not done. No\n"
-        "manual step on this path (D-002).\n"
+        f"1. READ the entry at: {p['entry']}\n"
+        f"   the house style at: {house_style}\n"
+        f"   the captured sources at: {p['candidates']}\n"
+        f"   and, when a reader verdict is named below, {p['style_fr']} and\n"
+        f"   {p['style_en']} (each issue quotes a passage and says what gives it away).\n\n"
+        "2. WHAT BLOCKS IT:\n"
+        f"{problems.rstrip()}\n\n"
+        "3. FIX it in entry.json, and nothing else. Rewrite a flagged passage the way the\n"
+        "   author would say it to a colleague (each suggested_fix says what to change;\n"
+        "   the wording is yours); when a passage only pads, delete it. Every fact, number\n"
+        "   and citation stays, and FR and EN stay the same brief. Never edit a verdict\n"
+        "   file: fresh judges re-read your revision. No emojis, no em-dashes.\n\n"
+        "4. Re-run until this prints OK:\n"
+        f"     {check}\n"
     )
-
-
-def radar_stage_descriptions(
-    config: PipelineConfig,
-    run_dir: Path,
-    *,
-    topic_memory_summary: str = "",
-    editorial_steer: str = "",
-) -> dict[str, str]:
-    """Compose per-stage prompt descriptions keyed by radar cpe task id.
-
-    ``editorial_steer`` is an optional one-run nudge for the research stage (e.g. a
-    vendor/topic focus passed via the ``RADAR_STEER`` env var); it never overrides the
-    "must be genuine and well-sourced" bar.
-    """
-    return {
-        "research": build_radar_research_prompt(
-            repo_root=config.repo_root,
-            run_dir=run_dir,
-            topic_memory_summary=topic_memory_summary,
-            editorial_steer=editorial_steer,
-        ),
-        "draft": build_radar_draft_prompt(repo_root=config.repo_root, run_dir=run_dir),
-        "publish": build_radar_publish_prompt(repo_root=config.repo_root, run_dir=run_dir),
-    }
 
 
 __all__ = [
     "build_radar_research_prompt",
     "build_radar_draft_prompt",
-    "build_radar_publish_prompt",
-    "radar_stage_descriptions",
+    "build_radar_revise_prompt",
 ]

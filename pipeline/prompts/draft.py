@@ -1,21 +1,18 @@
-"""Editorial prompt builders for the DRAFT stage (writing-flow.md section 3 roles 3/4/4b).
+"""Prompt builders for the DRAFT stage (writing-flow.md section 3 roles 3/4/4b).
 
-The single ``draft`` cpe task folds Writing (role 3), the editorial Review self-gate
-(role 4), and Humanizing (role 4b) into one implement-phase instruction. ``build_draft_prompt``
-returns that instruction; ``build_revise_prompt`` is the SEPARATE revise step the humanize
-loop dispatches (judge != editor, writing-flow section 5).
+The engine runs the stage as separate sessions, one prompt each:
 
-Both are pure functions of their inputs; ASCII-only (no emoji, D-007); all paths are
-ABSOLUTE and shell-outs use ``PYTHONPATH={repo_root} python3 -m ...``
-[MEM: pipeline-cpe-harness-contract]. The humanize round cap lives in
-``pipeline.stages.humanize.MAX_HUMANIZE_ROUNDS``; it is imported LAZILY inside
-``build_draft_prompt`` (default ``max_humanize_rounds=None``) so importing this module —
-and therefore ``pipeline`` — does not pull ``pipeline.stages.humanize`` into
-``sys.modules`` before ``python3 -m pipeline.stages.humanize`` executes (which would emit
-the runpy double-import RuntimeWarning the import-light ``stages`` package avoids). Mirrors
-the lazy ``select._make_embedder`` idiom.
+- ``build_draft_prompt``: the author writes FR + EN and the claim->source map, then runs
+  the deterministic self-checks until they pass.
+- ``build_evidence_judge_prompt``: one fresh judge does the fact-check (per language) and
+  the source-quality judgment from the claims and excerpts alone.
+- ``build_editorial_judge_prompt``: one fresh judge rates the finished EN article.
+- the reader judges come from ``pipeline.voice.judge.build_reader_judge_prompt``.
+- ``build_revise_prompt``: a fresh author session fixes what the gates reported.
+
+All are pure functions of their inputs; ASCII-only (no emoji, D-007); all paths are
+ABSOLUTE and shell-outs use ``PYTHONPATH={repo_root} python3 -m ...``.
 """
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -196,8 +193,12 @@ def _draft_section(repo_root: Path, run_dir: Path) -> str:
         "   claim in EACH language, covering EVERY skeleton source_id in BOTH languages;\n"
         "   sources[] carries the captured excerpts from the brief/candidates. Reuse the\n"
         "   same source_id values the brief's claim skeleton uses; do not mint new ids --\n"
-        "   otherwise review check computes every skeleton id as uncovered and the loop\n"
-        "   thrashes.\n"
+        "   otherwise review check computes every skeleton id as uncovered.\n"
+        "   CITATION CONVENTION: source_ids are 's' plus digits (e.g. s1), cited inline in\n"
+        "   the body as [s1]. The grounding gate keys its dangling-citation check on\n"
+        "   exactly that [sN] shape. A fact-checker will read each claim against its\n"
+        "   excerpt alone: a claim states what the excerpt states (its figures, its\n"
+        "   attribution, its scope) and nothing the excerpt does not carry.\n"
     )
 
 
@@ -215,14 +216,7 @@ def _review_section(repo_root: Path, run_dir: Path) -> str:
     )
 
 
-def _humanize_section(repo_root: Path, run_dir: Path, *, max_humanize_rounds: int) -> str:
-    """The voice step: deterministic voice rules, then a reader judge per language.
-
-    ``build_reader_judge_dispatch`` is imported LAZILY (keep this module import-light) --
-    mirrors ``_editorial_section``.
-    """
-    from ..voice.judge import build_reader_judge_dispatch  # lazy: keep prompts import-light
-
+def _voice_rules_section(repo_root: Path, run_dir: Path) -> str:
     p = _draft_paths(run_dir)
     scan_fr = _cmd(repo_root, f"pipeline.stages.humanize scan {p['draft_fr']}")
     scan_en = _cmd(repo_root, f"pipeline.stages.humanize scan {p['draft_en']}")
@@ -232,213 +226,40 @@ def _humanize_section(repo_root: Path, run_dir: Path, *, max_humanize_rounds: in
     rules_en = _cmd(
         repo_root, f"pipeline.voice.rules check {p['draft_en']} --collection articles --lang en"
     )
-    verdict_fr = _cmd(repo_root, f"pipeline.stages.humanize verdict {p['style_fr']}")
-    verdict_en = _cmd(repo_root, f"pipeline.stages.humanize verdict {p['style_en']}")
-    judges = "".join(
-        f"   READER JUDGE ({lang}):\n"
-        + build_reader_judge_dispatch(
-            repo_root=repo_root,
-            text_desc=f"the {lang} draft at {p[f'draft_{lang}']} as a finished post",
-            out_path=p[f"style_{lang}"],
-            lang=lang,
-        )
-        for lang in ("fr", "en")
-    )
     return (
-        "5. VOICE (role 4b) -- the piece must read as written by a person. Two checks per\n"
-        "   language, in this order.\n"
-        "   DETERMINISTIC RULES first (title shape, opinion-marker and attribution\n"
+        "5. VOICE RULES (deterministic: title shape, opinion-marker and attribution\n"
         "   counts, a citation repeated inside a paragraph, a heading recent pieces\n"
-        "   already used, no emoji, no em-dash). Fix the draft until all four print OK:\n"
+        "   already used, no emoji, no em-dash). Fix the drafts until all four print OK:\n"
         f"       {scan_fr}\n"
         f"       {scan_en}\n"
         f"       {rules_fr}\n"
         f"       {rules_en}\n"
         "   A rule is met by writing the sentence a person would have written, never by\n"
         "   swapping the counted word for a synonym.\n"
-        + judges
-        + "   FOR EITHER LANGUAGE, when a verdict is not 'clean': run a separate revise step\n"
-        "   (it rewrites the flagged passages in the author's voice, keeping every fact\n"
-        "   and citation), re-run the deterministic rules, then dispatch a NEW reader\n"
-        f"   judge for that language -- up to {max_humanize_rounds} rounds. The judge's last\n"
-        "   verdict stands; never argue a flag away, and never let one agent both rewrite\n"
-        "   and judge.\n"
-        "   Then the clean confirmation must pass for both languages:\n"
-        f"       {verdict_fr}\n"
-        f"       {verdict_en}\n"
     )
 
 
-def _factcheck_section(repo_root: Path, run_dir: Path) -> str:
-    """The fact-check PRODUCER step (FR-C1, plan section 3.9 / D2).
+_AFTER_YOU = (
+    "AFTER YOU: fresh judges you never talk to read the result -- a reader judge per\n"
+    "language (does it read as written by a person), a fact-checker (does each excerpt\n"
+    "support its claim), a source-quality judge, and an editorial judge (non-obvious,\n"
+    "sound structure, earns its length). Do not dispatch sub-agents, do not judge your\n"
+    "own work and do not write any findings file: write so they pass on the first read.\n"
+)
 
-    Live-only boundary: the genuine judge != author independence is a fresh sub-agent on
-    the subscription pool, exercisable only in a real run. The shipped OFFLINE gate's
-    teeth are structural provenance + the findings PARSER (pipeline/gate/factcheck.py); a
-    ``factcheck-{lang}.json`` fixture stands in for a sub-agent run in CI, as
-    ``style-{lang}.json`` stands in for the reader judge. [MEM: m4-gate-contract]
-    """
-    p = _draft_paths(run_dir)
-    factcheck_fr = _cmd(repo_root, f"pipeline.gate.factcheck --run-dir {run_dir} --lang fr")
-    factcheck_en = _cmd(repo_root, f"pipeline.gate.factcheck --run-dir {run_dir} --lang en")
-    return (
-        "6. FACT-CHECK every load-bearing claim (role 4 / FR-C1) -- judge != author, the\n"
-        "   same separation the voice step gets from the reader judge. Do NOT grade your own\n"
-        "   claims: a self-graded check would rubber-stamp every claim and the gate would\n"
-        "   verify nothing.\n"
-        "   - Dispatch a separate sub-agent (a fresh general-purpose Task with clean\n"
-        "     context): it does not see the draft prose, the brief, or the fact that you\n"
-        "     authored the claims. Hand it ONLY, per language, the list of\n"
-        "     {claim, source_id} from the claim->source map paired with each mapped\n"
-        "     sources[].excerpt (and the excerpt_span when present).\n"
-        "   - For EACH claim the sub-agent judges -- semantically, across languages --\n"
-        "     whether the EXCERPT supports the CLAIM, and assigns supported: true|false\n"
-        "     plus a one-line reason. (This multilingual entailment is the judgment the\n"
-        "     deterministic gate cannot make: a fr claim may be backed by an English\n"
-        "     excerpt, so a token match would wrongly fail it.)\n"
-        "   - The sub-agent WRITES these files (you do NOT write them yourself, and you do\n"
-        "     NOT override its verdict):\n"
-        f"       {p['factcheck_fr']}\n"
-        f"       {p['factcheck_en']}\n"
-        '     each shaped {"verdict": "supported"|"unsupported", "claims": [{"claim",\n'
-        '     "source_id", "supported": <bool>, "reason"}]}, where verdict is\n'
-        '     "unsupported" if and only if ANY claim is supported: false.\n'
-        "   - Then the blocking M-4 fact-check gate parses it and BLOCKS on any\n"
-        "     supported: false (and on a missing findings file -- the pass must have run):\n"
-        f"       {factcheck_fr}\n"
-        f"       {factcheck_en}\n"
-        "     A claim whose excerpt does not support it must be RE-SOURCED or CUT; do not\n"
-        "     fabricate support.\n"
-        "   - CITATION CONVENTION (producer and consumer must agree): source_ids are 's'\n"
-        "     plus digits (e.g. s1), cited inline in the body as [s1]. The grounding gate\n"
-        "     keys its dangling-citation check on exactly that [sN] shape.\n"
-    )
+_HYGIENE = (
+    "Use no emojis anywhere (D-007). PRIVACY / SECRET HYGIENE (FR-D3): no secrets,\n"
+    "private-repo internals, internal codenames, or third-party personal data in\n"
+    "either draft or in any field.\n"
+)
 
 
-def _editorial_section(repo_root: Path, run_dir: Path) -> str:
-    """The G3 editorial-quality PRODUCER step (writing-rigor task 4; closes G3).
-
-    POST-DRAFT (unlike G1 argue): piece-craft needs the realized piece. SINGLE gate on the
-    EN draft as the CANONICAL REALIZATION of the shared argument; fr/en STRUCTURAL parity
-    rests on the review self-gate's source_id set-equality + the parallel-output house
-    rule, NOT on this gate (live-only caveat; avoids fr/en inflation).
-
-    MANDATE BOUNDARY (G3 != G1): judges the FINISHED ARTICLE AS AN ARTICLE; argument-rigor
-    judged the THESIS AS A CLAIM. build_judge_dispatch is imported LAZILY (keep this module
-    import-light) -- mirrors argue.build_argue_prompt + the lazy humanize import.
-    """
-    from ..gate.judge import build_judge_dispatch  # lazy: keep prompts import-light
-
-    p = _draft_paths(run_dir)
-    editorial_gate = _cmd(repo_root, f"pipeline.gate.editorial --run-dir {run_dir}")
-    dispatch = build_judge_dispatch(
-        role="editorial judge",
-        inputs_desc=(
-            "the brief's angle and outline, and the EN draft body as the finished article "
-            "(the canonical realization of the shared argument)"
-        ),
-        out_path=p["editorial"],
-        excludes=("the FR draft, the claim->source map, or the fact that you authored this"),
-        verdict_schema=(
-            '{"verdict": "publishable"|"thin", "issues": [{"dimension": '
-            '"non_obviousness"|"angle"|"structure", "note": "..."}], "reason": "..."}'
-        ),
-    )
-    return (
-        "7. EDITORIAL-QUALITY judgment (G3 -- writing-rigor) -- judge != author, the same\n"
-        "   separation the fact-check and humanize steps get. This judges the FINISHED\n"
-        "   ARTICLE AS AN ARTICLE; do NOT grade your own craft.\n"
-        + dispatch
-        + "   - The judge decides whether the piece is NON-OBVIOUS (says something a\n"
-        "     knowledgeable reader did not already hold), its ANGLE is sound, and its\n"
-        '     STRUCTURE earns the article\'s length. The verdict is "thin" if the angle is\n'
-        "     obvious, the structure is incoherent, or the piece does not earn its length;\n"
-        '     otherwise "publishable".\n'
-        "   - MANDATE BOUNDARY (G3 != G1): judge the article's CRAFT, not the thesis as a\n"
-        "     claim (that was the argue gate). A 'thin'/obvious angle is NOT fixable by\n"
-        "     re-drafting -- it burns one gate-repair round, then the run falls back to a\n"
-        "     new topic (correct: a bad angle should yield the slot to a better topic).\n"
-        "   - SINGLE gate on the EN draft: fr/en STRUCTURAL parity rests on the review\n"
-        "     self-gate's source_id set-equality + the parallel-output house rule, not on\n"
-        "     this gate.\n"
-        "   - Then the blocking editorial-quality gate parses it and BLOCKS on a 'thin'\n"
-        "     verdict (and on a missing editorial.json -- the pass must have run):\n"
-        f"       {editorial_gate}\n"
-    )
-
-
-def _source_quality_section(repo_root: Path, run_dir: Path) -> str:
-    """The G2 source-quality PRODUCER step (writing-rigor task 5; closes G2).
-
-    ALONGSIDE (not replacing) factcheck: factcheck judges ENTAILMENT (does the excerpt support
-    the claim); this judges whether the SOURCE is actually sound -- primary vs secondary,
-    authority of origin, independent corroboration among the OTHER cited sources. The judge is
-    handed ONLY the claim->source map's sources[] + {claim, source_id} pairs -- NOT the prose
-    (the DEFAULT build_judge_dispatch excludes withholds the draft, exactly as factcheck does;
-    unlike the editorial judge, which overrides excludes to READ the finished draft).
-
-    SINGLE gate, NO --lang: the cited source SET is identical fr/en (review.py set-equality), so
-    authority/primacy is judged once. build_judge_dispatch is imported LAZILY (keep this module
-    import-light) -- mirrors _editorial_section + the lazy humanize import.
-    """
-    from ..gate.judge import build_judge_dispatch  # lazy: keep prompts import-light
-
-    p = _draft_paths(run_dir)
-    sq_gate = _cmd(repo_root, f"pipeline.gate.source_quality --run-dir {run_dir}")
-    dispatch = build_judge_dispatch(
-        role="source-quality judge",
-        inputs_desc=(
-            "the claim->source map's sources[] (each source's label, url, excerpt, and "
-            "source_date) and the list of {claim, source_id} pairs"
-        ),
-        out_path=p["source_quality"],
-        verdict_schema=(
-            '{"verdict": "sound"|"unsound", "claims": [{"source_id", "primary": <bool>, '
-            '"authoritative": <bool>, "corroborated": <bool>, "note": "..."}], "reason": "..."}'
-        ),
-    )
-    return (
-        "8. SOURCE-QUALITY judgment (G2 -- writing-rigor) -- ALONGSIDE the fact-check, the\n"
-        "   same judge != author separation. Fact-check asks 'does this excerpt SUPPORT this\n"
-        "   claim'; this asks whether the SOURCE is actually right. A confidently-wrong but\n"
-        "   faithfully-cited source passes fact-check and must fail HERE.\n"
-        + dispatch
-        + "   - The judge sees the SOURCES, not how they are written up. For each load-bearing\n"
-        "     source it assesses: primary vs secondary; authority of the origin; and whether\n"
-        "     the claim has INDEPENDENT corroboration among the OTHER cited sources. It records\n"
-        "     per source_id: primary, authoritative, corroborated (booleans) + a note.\n"
-        '   - The verdict is "unsound" iff a load-bearing claim rests on a non-authoritative\n'
-        "     / confidently-wrong / single-origin source with no corroboration; otherwise\n"
-        '     "sound". The booleans are DESCRIPTIVE, not a checklist: a sound SECONDARY source\n'
-        "     (primary=false, authoritative=true, corroborated=true) is legitimately sound and\n"
-        "     PASSES -- only the verdict blocks the gate.\n"
-        "   - SINGLE gate on the cited source SET: it is identical fr/en (review.py\n"
-        "     set-equality), so authority/primacy is judged once, not per language.\n"
-        "   - Then the blocking source-quality gate parses it and BLOCKS on an 'unsound'\n"
-        "     verdict (and on a missing source_quality.json -- the pass must have run):\n"
-        f"       {sq_gate}\n"
-    )
-
-
-def build_draft_prompt(
-    *,
-    repo_root: Path,
-    run_dir: Path,
-    max_humanize_rounds: int | None = None,
-) -> str:
-    """Build the single draft+review+humanize instruction (pure function of its inputs).
-
-    ``max_humanize_rounds`` defaults to ``humanize.MAX_HUMANIZE_ROUNDS`` (imported lazily;
-    see the module docstring for why).
-    """
-    if max_humanize_rounds is None:
-        from ..stages.humanize import MAX_HUMANIZE_ROUNDS
-
-        max_humanize_rounds = MAX_HUMANIZE_ROUNDS
+def build_draft_prompt(*, repo_root: Path, run_dir: Path) -> str:
+    """The author session: write both drafts + the map, then pass the self-checks."""
     repo_root = Path(repo_root)
     run_dir = Path(run_dir)
     return (
-        "STAGE: Draft+Review+Humanize (writing-flow.md section 3 roles 3/4/4b, section 5).\n"
+        "STAGE: Draft (writing-flow.md section 3 roles 3/4/4b, section 5).\n"
         "\n"
         f"You run with cwd = the run dir, INSIDE the repo at repo_root: {repo_root}\n"
         "Use that ABSOLUTE repo_root for repo files; never cwd-relative.\n"
@@ -447,56 +268,152 @@ def build_draft_prompt(
         + "\n"
         + _review_section(repo_root, run_dir)
         + "\n"
-        + _humanize_section(repo_root, run_dir, max_humanize_rounds=max_humanize_rounds)
+        + _voice_rules_section(repo_root, run_dir)
         + "\n"
-        + _factcheck_section(repo_root, run_dir)
+        + _AFTER_YOU
         + "\n"
-        + _editorial_section(repo_root, run_dir)
-        + "\n"
-        + _source_quality_section(repo_root, run_dir)
-        + "\n"
-        "9. Use no emojis anywhere (D-007). PRIVACY / SECRET HYGIENE (FR-D3): no secrets,\n"
-        "   private-repo internals, internal codenames, or third-party personal data in\n"
-        "   either draft or in any field.\n"
-        "\n"
-        "Nine gates BLOCK this task (publish never runs while draft is blocked): the six\n"
-        "per-language M-4 gates -- factcheck-fr, factcheck-en, grounding-fr, grounding-en,\n"
-        "style-fr, style-en (fact-check provenance + supported verdict; source-grounding\n"
-        "citations + reachable sources; style = the voice rules + a 'clean' reader-judge\n"
-        "verdict) -- plus editorial-quality\n"
-        "(G3, a fresh judge on the EN draft: non-obvious / sound structure / earns its\n"
-        "length), source-quality (G2, a fresh judge on the cited source SET: primary vs\n"
-        "secondary / authority / independent corroboration), and difficulty-rating (the\n"
-        "1-5 rubric rating present in both drafts, fr == en). Write so they pass on the\n"
-        "first try.\n"
+        + _HYGIENE
     )
 
 
-def build_revise_prompt(*, repo_root: Path, run_dir: Path, lang: str) -> str:
-    """Build the SEPARATE revise-step instruction for one language (judge != editor)."""
+FACTCHECK_SCHEMA = (
+    '{"verdict": "supported"|"unsupported", "claims": [{"claim", "source_id", '
+    '"supported": <bool>, "reason"}]}'
+)
+SOURCE_QUALITY_SCHEMA = (
+    '{"verdict": "sound"|"unsound", "claims": [{"source_id", "primary": <bool>, '
+    '"authoritative": <bool>, "corroborated": <bool>, "note": "..."}], "reason": "..."}'
+)
+EDITORIAL_SCHEMA = (
+    '{"verdict": "publishable"|"thin", "issues": [{"dimension": '
+    '"non_obviousness"|"angle"|"structure", "note": "..."}], "reason": "..."}'
+)
+
+
+def build_evidence_judge_prompt(*, run_dir: Path, evidence_path: Path) -> str:
+    """The evidence judge: fact-check per language + source quality, from one payload.
+
+    ``evidence_path`` is the engine-built file holding, per language, the
+    ``{claim, source_id}`` pairs and, per source, its label, url, excerpt and date. The
+    judge never sees the drafts' prose.
+    """
+    p = _draft_paths(Path(run_dir))
+    return (
+        "You are the evidence judge for a personal engineering blog. You judge claims you\n"
+        "did not write, and gates read your verdicts: nobody edits them afterwards.\n"
+        "\n"
+        "READ ONLY this file:\n"
+        f"  - {evidence_path}\n"
+        "It lists the cited sources (label, url, date, captured excerpt) and, per language\n"
+        "(fr, en), the claims each paired with the source_id it cites. Open nothing else,\n"
+        "and do not search the web: you judge the captured text.\n"
+        "\n"
+        "JUDGMENT 1 -- FACT-CHECK, once per language. For EACH claim decide whether the\n"
+        "cited source's EXCERPT supports the CLAIM, semantically and across languages (a\n"
+        "French claim may rest on an English excerpt). supported is true only when the\n"
+        "excerpt carries the claim's figures, its attribution and its scope; a claim that\n"
+        "adds a number, a date, a 'first' or an extent the excerpt does not state is\n"
+        "unsupported. Give a one-line reason. Write, with the Write tool:\n"
+        f"  {p['factcheck_fr']}\n"
+        f"  {p['factcheck_en']}\n"
+        f"each shaped {FACTCHECK_SCHEMA}\n"
+        'where verdict is "unsupported" if and only if ANY claim is supported: false.\n'
+        "\n"
+        "JUDGMENT 2 -- SOURCE QUALITY, once for the whole source set. Fact-check asks\n"
+        "whether an excerpt supports a claim; this asks whether the SOURCE is right to\n"
+        "rest on. For each cited source_id assess: primary vs secondary; the authority of\n"
+        "its origin; and whether the claims resting on it have INDEPENDENT corroboration\n"
+        "among the OTHER cited sources. Write:\n"
+        f"  {p['source_quality']}\n"
+        f"shaped {SOURCE_QUALITY_SCHEMA}\n"
+        'The verdict is "unsound" if and only if a load-bearing claim rests on a\n'
+        "non-authoritative, confidently-wrong or single-origin source with no\n"
+        'corroboration; otherwise "sound". The booleans are descriptive: a sound secondary\n'
+        "source (primary false, authoritative true, corroborated true) is sound.\n"
+        "\n"
+        "Write those three files and no other. Use no emojis.\n"
+    )
+
+
+def build_editorial_judge_prompt(*, run_dir: Path) -> str:
+    """The editorial judge: the finished EN article, judged as an article."""
+    from ..gate.judge import build_judge_prompt  # lazy: keep prompts import-light
+
+    p = _draft_paths(Path(run_dir))
+    mandate = (
+        "The first path is the brief (use its angle and outline only); the second is the\n"
+        "finished article in English, the canonical realization of the argument.\n"
+        "- Judge the FINISHED ARTICLE AS AN ARTICLE: is it NON-OBVIOUS (it says something\n"
+        "  a knowledgeable reader did not already hold), is its ANGLE sound, and does its\n"
+        "  STRUCTURE earn its length?\n"
+        '- The verdict is "thin" if the angle is obvious, the structure is incoherent, or\n'
+        '  the piece does not earn its length; otherwise "publishable". List each\n'
+        "  shortcoming in issues with its dimension.\n"
+        "- Do not re-argue whether the thesis is true (an earlier judge did), and do not\n"
+        "  check facts or citations (another judge does).\n"
+    )
+    return build_judge_prompt(
+        role="editorial judge",
+        reads=(p["brief"], p["draft_en"]),
+        out_path=p["editorial"],
+        verdict_schema=EDITORIAL_SCHEMA,
+        mandate=mandate,
+    )
+
+
+def build_revise_prompt(*, repo_root: Path, run_dir: Path, gate_reports: str) -> str:
+    """A fresh author session that fixes what the gates reported, in both languages."""
     repo_root = Path(repo_root)
     run_dir = Path(run_dir)
-    draft_path = run_dir / "plans" / "task-draft" / f"draft-{lang}.md"
-    style_path = run_dir / "plans" / "task-draft" / f"style-{lang}.json"
+    p = _draft_paths(run_dir)
     house_style = repo_root / "pipeline" / "house_style.md"
     return (
-        f"STAGE: Revise ({lang}) -- rewrite the passages the reader judge flagged.\n"
+        "STAGE: Revise -- the gates below blocked this bilingual article. Fix it.\n"
         "\n"
         f"You run INSIDE the repo at repo_root: {repo_root}\n"
         "\n"
-        f"1. READ the draft: {draft_path}\n"
-        f"2. READ the reader judge's findings: {style_path}\n"
-        f"3. READ the house style: {house_style}\n"
-        "4. For each issue, rewrite the flagged passage the way the author would say it\n"
-        "   to a colleague. Each suggested_fix describes what to change; the wording is\n"
-        "   yours. Keep every fact, number and citation; touch nothing that was not\n"
-        "   flagged. When a passage only pads, delete it.\n"
-        f"5. WRITE the revised draft back to: {draft_path}\n"
+        "1. READ the drafts, the claim->source map, the brief and the house style:\n"
+        f"     {p['draft_fr']}\n"
+        f"     {p['draft_en']}\n"
+        f"     {p['csm']}\n"
+        f"     {p['brief']}\n"
+        f"     {house_style}\n"
+        "   and the findings files the failing gates name (style-fr.json, style-en.json,\n"
+        "   factcheck-fr.json, factcheck-en.json, source_quality.json, editorial.json), in:\n"
+        f"     {p['draft_fr'].parent}\n"
         "\n"
-        "Constraint: do not re-audit the draft yourself -- a new reader judge re-checks\n"
-        "separately (judge != editor is what gives the gate teeth). Use no emojis\n"
-        "anywhere (D-007).\n"
+        "2. THE FAILING GATES:\n"
+        f"{gate_reports.rstrip()}\n"
+        "\n"
+        "3. FIX what they report, and nothing else:\n"
+        "   - A reader-judge flag: rewrite the flagged passage the way the author would\n"
+        "     say it to a colleague. Each suggested_fix describes what to change; the\n"
+        "     wording is yours. When a passage only pads, delete it.\n"
+        "   - An unsupported claim: reword it to what its excerpt states, re-source it to\n"
+        "     a captured excerpt that does support it, or cut it. Never fabricate support\n"
+        "     and never edit a captured excerpt.\n"
+        "   - A source-quality or editorial finding: cut or re-ground the weak claim;\n"
+        "     sharpen the angle or the structure the judge found thin.\n"
+        "   - A deterministic gate: fix exactly what it prints.\n"
+        "   Keep every other fact, number and citation. FR and EN stay parallel: a change\n"
+        "   to the argument, a number or a cited [sN] lands in BOTH drafts, and the\n"
+        "   claim->source map follows the drafts (same source_ids, both languages).\n"
+        "   Never edit a findings file: fresh judges re-read your revision.\n"
+        "\n"
+        + _review_section(repo_root, run_dir)
+        + "\n"
+        + _voice_rules_section(repo_root, run_dir)
+        + "\n"
+        + _HYGIENE
     )
 
 
-__all__ = ["build_draft_prompt", "build_revise_prompt"]
+__all__ = [
+    "build_draft_prompt",
+    "build_evidence_judge_prompt",
+    "build_editorial_judge_prompt",
+    "build_revise_prompt",
+    "FACTCHECK_SCHEMA",
+    "SOURCE_QUALITY_SCHEMA",
+    "EDITORIAL_SCHEMA",
+]

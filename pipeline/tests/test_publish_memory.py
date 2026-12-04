@@ -27,8 +27,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from pipeline import build_publish_prompt, editorial_stage_descriptions
-from pipeline.config import PipelineConfig
+from pipeline import build_concepts_prompt
 from pipeline.contracts.claim_source_map import ClaimSourceMap, ContractError
 from pipeline.contracts.embedder import load_topic_memory
 from pipeline.memory.embedder import (
@@ -547,31 +546,35 @@ def test_17_idempotent_republish(tmp_path):
 # ---------------------------------------------------------------------------
 
 
-def test_18_publish_prompt_substrings():
-    prompt = build_publish_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
-    assert prompt == build_publish_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)  # deterministic
+def test_18_concepts_prompt_substrings():
+    article = _ABS_REPO / "src/content/articles/some-slug.en.md"
+
+    def build() -> str:
+        return build_concepts_prompt(
+            repo_root=_ABS_REPO,
+            run_dir=_ABS_RUN,
+            translation_key="some-key",
+            article_path=article,
+        )
+
+    prompt = build()
+    assert prompt == build()  # deterministic
     for needle in [
-        "/abs/repo",
-        "/abs/repo/pipeline/runs/run-1/plans/task-draft/draft-fr.md",
-        "src/content/articles",
-        "pipeline.stages.publish publish",
-        "pipeline.stages.publish validate",
-        "--repo-root",
-        "bilingual",
-        "reindex",
-        "claim_source_map.json",
+        str(article),
+        "its translationKey: some-key",
+        "pipeline.stages.concepts list --repo-root /abs/repo",
+        "pipeline.stages.concepts link --repo-root /abs/repo",
+        "pipeline.stages.concepts add --repo-root /abs/repo",
+        "pipeline.stages.concepts validate --repo-root /abs/repo",
+        "WRITE-ONCE",
         "PYTHONPATH=/abs/repo",
+        "Do not run git",
     ]:
-        assert needle in prompt, f"publish prompt missing {needle!r}"
+        assert needle in prompt, f"concepts prompt missing {needle!r}"
+    # publishing is the engine's: the session is given no publish command to run
+    assert "pipeline.stages.publish" not in prompt
     assert "no emoji" in prompt.lower()
     assert prompt.isascii()
-
-
-def test_19_editorial_descriptions_includes_publish():
-    config = PipelineConfig(repo_root=_ABS_REPO)
-    descriptions = editorial_stage_descriptions(config, _ABS_RUN)
-    assert set(descriptions) == {"research", "select", "argue", "draft", "publish"}
-    assert descriptions["publish"] == build_publish_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN)
 
 
 # ---------------------------------------------------------------------------

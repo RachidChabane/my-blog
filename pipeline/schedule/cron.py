@@ -97,8 +97,8 @@ def run_scheduled(
     else:
         resume = False
 
-    # (c) DRIVE (exit-75 wiring part a: CpeLoopDriver sleeps+relaunches in-process on a
-    #     usage limit). Two-record scheme: "started" now, a terminal record at the end.
+    # (c) DRIVE (a session that hits the subscription limit waits and retries inside the
+    #     driver). Two-record scheme: "started" now, a terminal record at the end.
     heartbeat.append_heartbeat(config, heartbeat.HeartbeatRecord(run_id, now, "started"))
     rr = run(run_id, config, driver, resume=resume)
 
@@ -120,10 +120,8 @@ def run_scheduled(
             alert.Alert(alert.RUN_BLOCKED, run_id, reason, end, detail={"blocked": rr.plan.blocked})
         )
         status = "blocked"
-    else:  # incomplete, not a clean block (e.g. a non-0/75 exit the loop wrapper propagated)
-        reason = (
-            f"run incomplete (exit {rr.result.exit_code}, usage_limited={rr.result.usage_limited})"
-        )
+    else:  # incomplete without a blocked task
+        reason = f"run incomplete (exit {rr.result.exit_code})"
         sink.emit(alert.Alert(alert.RUN_FAILED, run_id, reason, end))
         status = "failed"
     heartbeat.append_heartbeat(config, heartbeat.HeartbeatRecord(run_id, end, status, reason))
@@ -227,8 +225,6 @@ def _cron_weekday(pywd: int) -> int:
 #   PIPELINE_GIT_PUSH=1  -> the published commit is pushed so CI (Pages deploy + reindex)
 #                           fires; without it the article never leaves local main.
 #   PIPELINE_EMBEDDER=real-> select dedups with the multilingual embedder, not the fake.
-#   PIPELINE_MODEL=opus   -> the daily run matches the model that produced the reference
-#                           articles (owner decision 2026-06-11).
 #   PIPELINE_SOURCE_VERIFY=real -> activates the REL-2 source-fidelity gate's live HTTP
 #                           backend so a fabricated/misquoted excerpt is caught at publish
 #                           time (default-inert otherwise). Validated against the published
@@ -238,7 +234,6 @@ def _cron_weekday(pywd: int) -> int:
 DEPLOY_RUN_ENV: tuple[tuple[str, str], ...] = (
     ("PIPELINE_GIT_PUSH", "1"),
     ("PIPELINE_EMBEDDER", "real"),
-    ("PIPELINE_MODEL", "opus"),
     ("PIPELINE_SOURCE_VERIFY", "real"),
 )
 # Dead-man's-switch monitor hour, LOCAL (audit SCHED-4). The Cadence fire is UTC-framed
@@ -275,17 +270,17 @@ def render_crontab(
     run_cmd = f"{cd} {_run_env_prefix()}{python} -m pipeline.schedule.cron run"
     mon_cmd = f"{cd} {python} -m pipeline.schedule.cron monitor"
     run_line = f"{mm} {hh} * * {days}  {run_cmd}    >> {log} 2>&1"
-    mon_line = f"{mm} {mh} * * *   {mon_cmd} >> {log} 2>&1"
+    mon_line = f"{mm} {mh} * * {days}  {mon_cmd} >> {log} 2>&1"
     lines = [
         "# my-blog content engine - editorial run (M-5). Times below are LOCAL.",
         f"# NOTE: local cron HOUR is wall-clock; the heartbeat Cadence is UTC-framed (hour={hh}).",
         "#   Reconciled by run_id/calendar-day matching (see heartbeat.check_heartbeat).",
-        "# The RUN line carries the deploy env (PIPELINE_GIT_PUSH/_EMBEDDER/_MODEL); to be",
+        "# The RUN line carries the deploy env (PIPELINE_GIT_PUSH/_EMBEDDER); to be",
         "# notified of failures, ALSO add at the top of the crontab (owner secrets):",
         "#   ALERT_WEBHOOK_URL=https://...   UPTIME_PING_URL=https://...",
         f"# RUN: {days_desc} at {hh:02d}:{mm:02d} local - drive one editorial slate.",
         run_line,
-        f"# MONITOR: daily {mh:02d}:{mm:02d} local dead-man's-switch (alert on missed/stalled).",
+        f"# MONITOR: {days_desc} at {mh:02d}:{mm:02d} local dead-man's-switch (missed/stalled).",
         mon_line,
     ]
     return "\n".join(lines) + "\n"
@@ -357,22 +352,24 @@ def render_launchd_plist(
     """Render the reference launchd plists (two LaunchAgents; placeholder form by default)."""
     # A full week = one weekday-less interval (launchd fires it daily); a subset = one
     # interval per Weekday.
-    if len(set(cadence.weekdays)) == 7:
-        run_intervals = _cal_dict(hour=cadence.hour, minute=cadence.minute, indent="    ")
-    else:
-        run_intervals = "\n".join(
-            _cal_dict(
-                weekday=_cron_weekday(wd), hour=cadence.hour, minute=cadence.minute, indent="    "
-            )
+    def intervals(hour: int) -> str:
+        if len(set(cadence.weekdays)) == 7:
+            return _cal_dict(hour=hour, minute=cadence.minute, indent="    ")
+        return "\n".join(
+            _cal_dict(weekday=_cron_weekday(wd), hour=hour, minute=cadence.minute, indent="    ")
             for wd in cadence.weekdays
         )
-    mon_intervals = _cal_dict(hour=monitor_hour, minute=cadence.minute, indent="    ")
+
+    # The monitor fires on the run days only: on any other day it would re-check a run
+    # it already judged.
+    run_intervals = intervals(cadence.hour)
+    mon_intervals = intervals(monitor_hour)
     header = (
         "<!-- my-blog content engine - scheduling (M-5). TWO LaunchAgents: save each\n"
         "     as ~/Library/LaunchAgents/<Label>.plist and `launchctl load` it. Edit\n"
         "     <REPO_ROOT>; times are LOCAL (reconciled to the UTC Cadence by run_id/\n"
         "     calendar-day matching). The RUN agent carries the deploy env\n"
-        "     (PIPELINE_GIT_PUSH/_EMBEDDER/_MODEL); add ALERT_WEBHOOK_URL +\n"
+        "     (PIPELINE_GIT_PUSH/_EMBEDDER); add ALERT_WEBHOOK_URL +\n"
         "     UPTIME_PING_URL to its EnvironmentVariables for failure alerts. -->"
     )
     run_agent = _launch_agent(
@@ -468,7 +465,8 @@ def _run_summary(outcome: ScheduledOutcome) -> str:
 
 
 def _cmd_run(config: PipelineConfig, *, now: datetime) -> int:
-    from ..runner import CpeLoopDriver
+    from ..engine import essay
+    from ..engine.driver import DirectDriver
     from . import connectivity
 
     sink = _default_sink(config)
@@ -476,7 +474,8 @@ def _cmd_run(config: PipelineConfig, *, now: datetime) -> int:
         if not api_preflight(config, sink, run_id=run_id_for(now), now=now):
             print(f"run {run_id_for(now)}: model API unreachable; not driven (alert delivered)")
             return 0
-        outcome = run_scheduled(config, CpeLoopDriver(config), sink, now=now)
+        driver = DirectDriver(config, essay.PROGRAMS, commit=essay.COMMIT_PATHS)
+        outcome = run_scheduled(config, driver, sink, now=now)
     print(_run_summary(outcome))
     _after_run(config, outcome, now=now)  # M-13 push + M-14 uptime ping (run-to-completion only)
     return 0  # ran / idempotent / paused are all success; only a harness error raises

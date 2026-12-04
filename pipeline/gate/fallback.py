@@ -1,8 +1,8 @@
 """Terminal-failure / cadence policy (OQ-14a, writing-flow.md section 7) -- harness-owned.
 
-When the ``draft`` task BLOCKS after cpe's gate-repair rounds are spent, cpe cannot jump
-back to ``draft`` via a ``depends_on`` edge, so the harness (``runner.run``) drives the
-fallback-to-next-topic re-drive itself. This module is the logic it calls.
+When ``argue`` or ``draft`` BLOCKS, the slate cannot move forward on that topic, so the
+harness (``runner.run``) re-drives both on the next fallback topic. This module is the
+logic it calls.
 
 The stale-skeleton dead-end (plan D5): merely swapping ``chosen_topic_id`` would leave
 the brief's ``claim_skeleton`` built for the ORIGINAL topic, so the re-driven draft's own
@@ -18,7 +18,6 @@ the ``import pipeline`` graph (the import-light invariant; plan section 0.7 / R1
 from __future__ import annotations
 
 import json
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -43,24 +42,21 @@ _STALE_DRAFT_ARTIFACTS = (
     "editorial.json",  # task 4: G3 editorial findings -- a re-draft must re-dispatch the judge
     "source_quality.json",  # task 5: G2 source-quality findings -- re-draft must re-dispatch
     "review.json",
+    "evidence.json",  # the evidence judge's payload, rebuilt from the new map
+    "judged.json",    # which judge read which inputs: a new topic is judged from scratch
 )
 
 # Stale argue artifacts removed on a retry so a re-argued fallback topic cannot pass on the
 # KILLED topic's verdict (the task-draft loop below only unlinks from task-draft/). A fallback
 # re-drive picks a NEW topic, so a surviving independence.json from the killed topic would let
 # the re-argued fallback pass G4 on the wrong topic's stale verdict.
-_STALE_ARGUE_ARTIFACTS = ("argument.json", "independence.json")  # task 6 adds independence.json
-
-# cpe's per-task PLANNING artifacts, cleared from task-argue/ and task-draft/ on a retry.
-# cpe picks its resume mode from progress.md alone: a fully-checked checklist means
-# "all work done, run the gates" and SKIPS Plan + Review + Implement. Without this
-# clear, the re-drive re-ran the gates against the KILLED topic's plan, the
-# implementer (correctly) refused the input mismatch, and every gate failed on
-# missing artifacts, so no fallback could ever succeed (2026-09-25 essay run).
-_STALE_PLANNING_ARTIFACTS = ("plan.md", "progress.md", "diff.patch")
-_STALE_PLANNING_GLOBS = ("review-*.md",)
-_STALE_PLANNING_DIRS = ("gates",)
-
+_STALE_ARGUE_ARTIFACTS = (
+    "argument.json",
+    "independence.json",
+    "thesis.json",   # the judges' payloads, rebuilt from the rewritten brief
+    "sources.json",
+    "judged.json",
+)
 
 @dataclass(frozen=True)
 class FallbackDecision:
@@ -215,7 +211,7 @@ def apply_fallback(
         encoding="utf-8",
     )
 
-    # Reset cpe state so the re-drive re-runs argue THEN draft (publish is already pending).
+    # Reset the state file so the re-drive re-runs argue THEN draft (publish is already pending).
     # Both reset: the new fallback thesis must be re-argued by a fresh judge before re-draft.
     ensure_cpe_importable()
     from claude_plan_execute.state import State
@@ -237,19 +233,7 @@ def apply_fallback(
                 (stage_dir / name).unlink()
             except OSError:
                 pass  # ignore missing
-        _clear_planning_artifacts(stage_dir)
     return decision
-
-
-def _clear_planning_artifacts(stage_dir: Path) -> None:
-    """Remove cpe's plan/progress/review/gate files so the stage re-plans from scratch."""
-    for name in _STALE_PLANNING_ARTIFACTS:
-        (stage_dir / name).unlink(missing_ok=True)
-    for pattern in _STALE_PLANNING_GLOBS:
-        for path in stage_dir.glob(pattern):
-            path.unlink(missing_ok=True)
-    for name in _STALE_PLANNING_DIRS:
-        shutil.rmtree(stage_dir / name, ignore_errors=True)
 
 
 __all__ = [

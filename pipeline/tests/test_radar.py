@@ -11,19 +11,17 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-import yaml
 
 from ..config import PipelineConfig
 from ..radar import stages as radar_stages
 from ..radar.config import (
-    RADAR_MAX_REVIEW_ROUNDS,
     RADAR_RUNS_REL,
     RADAR_STATE_REL,
     RADAR_TEMPLATE_REL,
     radar_config_from_env,
     radar_memory_path,
 )
-from ..radar.prompts import build_radar_draft_prompt, build_radar_publish_prompt
+from ..radar.prompts import build_radar_draft_prompt, build_radar_revise_prompt
 from ..radar.stages import (
     RADAR_KINDS,
     RadarEntry,
@@ -79,29 +77,6 @@ def test_radar_config_namespacing():
     assert radar_memory_path(REPO_ROOT) != REPO_ROOT / "pipeline" / "memory" / "topic_memory.json"
 
 
-def test_radar_gets_an_extra_review_round():
-    """Radar drafts converge on round 3, not round 2 (the 07-28/07-29 block).
-
-    Round 2 reads a draft the round-1 revise already changed, so it can legitimately
-    raise something new; with a cap of 2 that verdict has nowhere to land and the task
-    blocks. The cap is radar-private -- the essay slate keeps its own default.
-    """
-    cfg = radar_config_from_env(REPO_ROOT)
-    assert cfg.max_review_rounds == RADAR_MAX_REVIEW_ROUNDS == 3
-    assert cfg.max_review_rounds > PipelineConfig(repo_root=REPO_ROOT).max_review_rounds
-    # The blocking behaviour itself is unchanged: a draft that cannot pass still fails.
-    assert cfg.max_gate_repair_rounds == 1
-
-
-def test_assembled_radar_slate_stamps_the_review_cap(tmp_path):
-    """The cap must reach the generated tasks.yaml -- config alone changes nothing."""
-    cfg = replace(radar_config_from_env(REPO_ROOT), runs_root=tmp_path)
-    slate = assemble_slate("2026-07-30", cfg, stage_descriptions=None)
-    written = yaml.safe_load(slate.tasks_path.read_text(encoding="utf-8"))
-    assert written["defaults"]["caps"]["max_review_rounds"] == RADAR_MAX_REVIEW_ROUNDS
-    assert written["defaults"]["on_max_review_rounds"] == "fail"
-
-
 def test_run_id_collision_regression(tmp_path):
     """A same-calendar-day radar run must NOT resume the essay slate (the audit trap).
 
@@ -109,7 +84,7 @@ def test_run_id_collision_regression(tmp_path):
     the radar-private ``runs_root``. Assemble a radar slate; the essay config (its own,
     empty runs_root) must NOT see it.
     """
-    from ..runner import assemble_slate, load_slate
+    from ..runner import load_slate
 
     run_id = "2026-06-22"  # the shared period key both pipelines would compute
     radar_cfg = PipelineConfig(
@@ -128,7 +103,6 @@ def test_run_id_collision_regression(tmp_path):
 
 
 def test_radar_template_assembles_and_loads_clean(tmp_path, capsys):
-    from ..runner import assemble_slate
 
     cfg = PipelineConfig(
         repo_root=REPO_ROOT,
@@ -280,28 +254,31 @@ _FIXED_SECTION_NAMES = (
 def _radar_prompts() -> dict[str, str]:
     return {
         "draft": build_radar_draft_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN),
-        "publish": build_radar_publish_prompt(repo_root=_ABS_REPO, run_dir=_ABS_RUN),
+        "revise": build_radar_revise_prompt(
+            repo_root=_ABS_REPO, run_dir=_ABS_RUN, problems="[check]\nen: title too long"
+        ),
     }
 
 
-@pytest.mark.parametrize("stage", ["draft", "publish"])
+_CHECK_CMD = (
+    "PYTHONPATH=/abs/repo python3 -m pipeline.radar.stages check "
+    "--run-dir /abs/repo/pipeline/runs-radar/run-1 --repo-root /abs/repo"
+)
+
+
+@pytest.mark.parametrize("stage", ["draft", "revise"])
 def test_radar_prompts_are_ascii_and_deterministic(stage):
     assert _radar_prompts()[stage].isascii()
     assert _radar_prompts()[stage] == _radar_prompts()[stage]
 
 
-def test_radar_draft_prompt_names_check_and_both_verdict_paths():
+def test_radar_draft_prompt_names_entry_and_check_but_no_judge():
     p = _radar_prompts()["draft"]
-    check = (
-        "PYTHONPATH=/abs/repo python3 -m pipeline.radar.stages check "
-        "--run-dir /abs/repo/pipeline/runs-radar/run-1 --repo-root /abs/repo"
-    )
-    assert check in p
-    assert f"{_DRAFT_DIR}/style-fr.json" in p
-    assert f"{_DRAFT_DIR}/style-en.json" in p
+    assert _CHECK_CMD in p
     assert f"{_DRAFT_DIR}/entry.json" in p
-    assert "READER JUDGE (fr)" in p and "READER JUDGE (en)" in p
-    assert "/abs/repo/pipeline/voice/cache/fr" in p and "/abs/repo/pipeline/voice/cache/en" in p
+    # judge != author: the author is given no verdict path and no judge to dispatch
+    assert "style-fr.json" not in p and "style-en.json" not in p
+    assert "Do not dispatch sub-agents" in p
     assert "style-auditor" not in p
 
 
@@ -312,16 +289,16 @@ def test_radar_draft_prompt_guides_title_and_summary():
     assert "CITATIONS FOLLOW THE POINT" in p
 
 
-def test_radar_publish_prompt_names_publish_and_verdict_files():
-    p = _radar_prompts()["publish"]
-    assert (
-        "PYTHONPATH=/abs/repo python3 -m pipeline.radar.stages publish "
-        "--run-dir /abs/repo/pipeline/runs-radar/run-1 --repo-root /abs/repo"
-    ) in p
-    assert "style-fr.json" in p and "style-en.json" in p
+def test_radar_revise_prompt_carries_the_problems_and_never_edits_a_verdict():
+    p = _radar_prompts()["revise"]
+    assert "[check]\nen: title too long" in p
+    assert _CHECK_CMD in p
+    assert f"{_DRAFT_DIR}/entry.json" in p
+    assert f"{_DRAFT_DIR}/style-fr.json" in p and f"{_DRAFT_DIR}/style-en.json" in p
+    assert "Never edit a verdict" in p
 
 
-@pytest.mark.parametrize("stage", ["draft", "publish"])
+@pytest.mark.parametrize("stage", ["draft", "revise"])
 def test_radar_prompts_fix_no_section_names(stage):
     p = _radar_prompts()[stage]
     for name in _FIXED_SECTION_NAMES:

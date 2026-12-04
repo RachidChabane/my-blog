@@ -1,24 +1,18 @@
-"""my-blog content engine — the autonomous editorial writing pipeline.
+"""my-blog content engine -- the autonomous editorial writing pipeline.
 
-This package is the *substrate* for the scheduled editorial run described in
-``docs/writing-flow.md``. It wraps `claude-plan-execute` (cpe) as the
-orchestration engine: a single editorial run is one cpe **slate** of dependent
-tasks (research -> select -> draft(FR+EN) -> publish), driven on the **tmux**
-backend (subscription pool, M-6/NFR-10) with exit-code-75 auto-resume (NFR-8).
-
-Task 23 builds the harness only. Stage logic, prompt builders, the M-4 quality
-gate, topic memory/embedder, the house-style guide, scheduling and the
-fallback-to-next-topic policy are left as named seams for tasks 24-28.
+A run is a slate of dependent tasks (research -> select -> argue -> draft(FR+EN) ->
+publish) driven by ``pipeline.engine``: one interactive Claude session (tmux, so it
+bills to the subscription) per unit of judgment, and Python for everything else.
 
 Public API is re-exported from ``pipeline.runner`` / ``pipeline.config`` /
-``pipeline.fakes`` (see ``__all__`` below).
+``pipeline.fakes`` (see ``__all__`` below). ``pipeline.engine`` is imported from its
+own modules: it reaches the stage and gate CLIs, which stay out of ``import pipeline``.
 """
 from __future__ import annotations
 
 from .config import (
     PipelineConfig,
     discover_cpe_home,
-    discover_loop_bin,
     ensure_cpe_importable,
 )
 from .contracts import (
@@ -40,17 +34,19 @@ from .fakes import (
     tokenize,
 )
 from .prompts import (
-    build_argue_prompt,
+    build_argument_judge_prompt,
+    build_concepts_prompt,
     build_draft_prompt,
-    build_publish_prompt,
+    build_editorial_judge_prompt,
+    build_evidence_judge_prompt,
+    build_independence_judge_prompt,
+    build_repair_prompt,
     build_research_prompt,
     build_revise_prompt,
     build_select_prompt,
-    editorial_stage_descriptions,
 )
 from .runner import (
     AssembledSlate,
-    CpeLoopDriver,
     ResumePlan,
     RunResult,
     SlateDriver,
@@ -64,10 +60,8 @@ from .runner import (
 __all__ = [
     "PipelineConfig",
     "discover_cpe_home",
-    "discover_loop_bin",
     "ensure_cpe_importable",
     "SlateDriver",
-    "CpeLoopDriver",
     "FakeClaudeDriver",
     "AssembledSlate",
     "SlateResult",
@@ -92,14 +86,17 @@ __all__ = [
     "FakeEmbedder",
     "FakeTopicMemory",
     "tokenize",
-    # prompt builders (task 24 + task 3 argue + task 25 draft/revise + task 27 publish)
+    # prompt builders, one per session the engine starts
     "build_research_prompt",
     "build_select_prompt",
-    "build_argue_prompt",
+    "build_argument_judge_prompt",
+    "build_independence_judge_prompt",
     "build_draft_prompt",
+    "build_evidence_judge_prompt",
+    "build_editorial_judge_prompt",
     "build_revise_prompt",
-    "build_publish_prompt",
-    "editorial_stage_descriptions",
+    "build_concepts_prompt",
+    "build_repair_prompt",
 ]
 # Stage symbols (DraftDoc / ReviewReport / StyleReport, ...) are intentionally NOT
 # re-exported here: importing them would pull pipeline.stages.{draft,review,humanize}
@@ -115,7 +112,7 @@ __all__ = [
 # LAZILY; the tests import every gate symbol directly from pipeline.gate.<name>.
 #
 # Task 27 holds pipeline.stages.publish AND the whole pipeline.memory.* package to the same
-# rule: only the import-light PROMPT build_publish_prompt is re-exported above. The publish
+# rule: only the import-light prompt builders are re-exported above. The publish
 # stage CLI, pipeline.memory.topic_memory, and pipeline.memory.embedder are NOT re-exported
 # (publish imports the other stages; that's safe under `python -m pipeline.stages.publish`
 # only because none of them is the -m target, which requires they stay out of this eager

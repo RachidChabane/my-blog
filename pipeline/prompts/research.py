@@ -1,9 +1,8 @@
 """Editorial prompt builder for the RESEARCH stage (writing-flow.md §3 role 1 / §4).
 
-``build_research_prompt`` returns the instruction string injected as the research
-task's ``description`` (via ``assemble_slate(stage_descriptions=...)``, wired by
-task 28). The agent runs with ``cwd = run_dir`` inside the repo, so all paths are
-ABSOLUTE and shell-outs use ``PYTHONPATH={repo_root} python3 -m ...``
+``build_research_prompt`` returns the research session's prompt. The agent runs with
+``cwd = run_dir`` inside the repo, so all paths are ABSOLUTE and shell-outs use
+``PYTHONPATH={repo_root} python3 -m ...``
 [MEM: pipeline-cpe-harness-contract]. The prompt itself contains no emojis (D-007).
 """
 from __future__ import annotations
@@ -117,6 +116,13 @@ def build_research_prompt(
         "    from its why. Tags still apply (e.g. agents, evaluation, rag).\n"
         "  Do NOT mix modes: either a ranked news list (normal day) or exactly one\n"
         "  lesson candidate (no-news day).\n"
+        "\n"
+        "WORK LEAN: this session's context is finite and every turn re-reads all of it.\n"
+        "Ask each search and each fetch for the specific passage you need, not a whole\n"
+        "page. As soon as a source is confirmed, copy its excerpt into the candidates\n"
+        "file on disk, so nothing you need lives only in the conversation. Stop\n"
+        "searching when the candidates clear the bars above; a sixth candidate or a\n"
+        "fourth source per candidate earns nothing.\n"
         "\n"
         "PRIVACY / SECRET HYGIENE (FR-D3): never include secrets, private-repo\n"
         "internals, internal codenames, or third-party personal data in any field.\n"

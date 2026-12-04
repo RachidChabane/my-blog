@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from ..schedule.cadence import run_id_for
+from ..schedule.cadence import Cadence, run_id_for
 
 if TYPE_CHECKING:
     from ..config import PipelineConfig
@@ -31,8 +31,10 @@ if TYPE_CHECKING:
     from ..schedule.alert import AlertSink
     from .runner import RadarRunResult
 
-# Radar runs an hour before the essay run by default (distinct slot in the crontab/launchd).
+# Three briefs a week (owner decision, 2026-12-04), two hours before the essay slot.
 RADAR_DEFAULT_HOUR = 7
+MONDAY, WEDNESDAY, FRIDAY = 0, 2, 4
+RADAR_CADENCE = Cadence(weekdays=(MONDAY, WEDNESDAY, FRIDAY), hour=RADAR_DEFAULT_HOUR)
 RADAR_LABEL = "com.rachidchabane.myblog.radar"
 
 
@@ -95,10 +97,7 @@ def run_radar_scheduled(
         )
         status = "blocked"
     else:
-        reason = (
-            f"radar run incomplete (exit {rr.result.exit_code}, "
-            f"usage_limited={rr.result.usage_limited})"
-        )
+        reason = f"radar run incomplete (exit {rr.result.exit_code})"
         sink.emit(alert.Alert(alert.RUN_FAILED, run_id, reason, end))
         status = "failed"
     heartbeat.append_heartbeat(config, heartbeat.HeartbeatRecord(run_id, end, status, reason))
@@ -113,19 +112,21 @@ def render_crontab(
     repo_root: str = "<REPO_ROOT>",
     state_dir: str = "<STATE_DIR>",
     python: str = "python3",
-    hour: int = RADAR_DEFAULT_HOUR,
+    cadence: Cadence = RADAR_CADENCE,
 ) -> str:
     """Render the reference radar crontab line (a SECOND job beside the essay run)."""
     cd = f"cd {repo_root} &&"
     log = f"{state_dir}/radar-cron.log"
-    env = "PIPELINE_GIT_PUSH=1 PIPELINE_MODEL=opus "
+    env = "PIPELINE_GIT_PUSH=1 "
+    days = ",".join(str((weekday + 1) % 7) for weekday in cadence.weekdays)  # cron: Mon=1
+    hour = cadence.hour
     run_cmd = f"{cd} {env}{python} -m pipeline.radar.cron run >> {log} 2>&1"
     return (
-        "# my-blog RADAR engine -- daily release/spec/tool brief (a SECOND job beside the\n"
+        "# my-blog RADAR engine -- release/spec/tool brief (a SECOND job beside the\n"
         "# essay run at 09:00). Time below is LOCAL; runs-radar/ + state-radar/ keep it\n"
         "# independent of the essay slate. Add ALERT_WEBHOOK_URL at the top for alerts.\n"
-        f"# RADAR: daily at {hour:02d}:00 local.\n"
-        f"0 {hour} * * *  {run_cmd}\n"
+        f"# RADAR: weekdays {days} at {hour:02d}:00 local.\n"
+        f"0 {hour} * * {days}  {run_cmd}\n"
     )
 
 
@@ -141,16 +142,18 @@ def _default_sink(config: PipelineConfig) -> AlertSink:
 
 
 def _cmd_run(config: PipelineConfig, *, now: datetime) -> int:
-    from ..runner import CpeLoopDriver
+    from ..engine.driver import DirectDriver
     from ..schedule import connectivity, deploy
     from ..schedule.cron import api_preflight
+    from . import program
 
     sink = _default_sink(config)
     with connectivity.run_lock(connectivity.shared_lock_dir(config.repo_root)):
         if not api_preflight(config, sink, run_id=run_id_for(now), now=now):
             print(f"radar {run_id_for(now)}: model API unreachable; not driven (alert delivered)")
             return 0
-        outcome = run_radar_scheduled(config, CpeLoopDriver(config), sink, now=now)
+        driver = DirectDriver(config, program.PROGRAMS, commit=program.COMMIT_PATHS)
+        outcome = run_radar_scheduled(config, driver, sink, now=now)
     if outcome.paused:
         print(f"radar {outcome.run_id}: schedule paused; not driven")
     elif outcome.already_complete:
@@ -216,5 +219,6 @@ __all__ = [
     "run_radar_scheduled",
     "render_crontab",
     "RADAR_DEFAULT_HOUR",
+    "RADAR_CADENCE",
     "RADAR_LABEL",
 ]
