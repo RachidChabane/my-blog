@@ -3393,5 +3393,29 @@
     ],
     "published_at": "2026-12-04",
     "embedding": null
+  },
+  {
+    "translation_key": "qwen4-35b-a3b-apache-open-weights",
+    "topic_id": "qwen4-35b-a3b-apache-open-weights",
+    "dedup_key": "qwen4 35b a3b apache open weights",
+    "title": "Qwen4-35B-A3B weighs about 57B on disk",
+    "slugs": {
+      "fr": "qwen4-35b-a3b-sort-en-apache-2",
+      "en": "qwen4-35b-a3b-ships-under-apache-2"
+    },
+    "sources": [
+      {
+        "label": "Hugging Face model card and config.json: Qwen/Qwen4-35B-A3B",
+        "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+        "date": "04-12-2026"
+      },
+      {
+        "label": "LetsDataScience: Alibaba Qwen releases open-weight Qwen4-35B-A3B under Apache-2.0",
+        "url": "https://letsdatascience.com/news/alibaba-qwen-releases-open-weight-qwen4-35b-a3b-under-apache-dfa38350",
+        "date": "04-12-2026"
+      }
+    ],
+    "published_at": "2026-12-07",
+    "embedding": null
   }
 ]
