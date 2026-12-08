@@ -11747,5 +11747,35 @@
     ],
     "published_at": "2026-12-04",
     "embedding": null
+  },
+  {
+    "translation_key": "grader-errors-silently-move-agent-scores",
+    "topic_id": "silent-grader-errors-reorder-agent-leaderboards",
+    "dedup_key": "grader and oracle errors silently reorder agent benchmark leaderboards",
+    "title": "The grader can move an agent score without a log line",
+    "slugs": {
+      "fr": "le-correcteur-deplace-un-score-d-agent-sans-trace",
+      "en": "the-grader-can-move-an-agent-score-without-a-log-line"
+    },
+    "sources": [
+      {
+        "source_id": "s1",
+        "label": "Silent Instrument Errors Reorder Agent Leaderboards (arXiv 2611.04399)",
+        "url": "https://arxiv.org/abs/2611.04399",
+        "retrieved_at": "2026-12-08",
+        "excerpt": "The gap comes from the grader. ... a mode check that misreads four files collapses their scores by 59 to 82 points while printing no error.",
+        "source_date": "2026-11-03"
+      },
+      {
+        "source_id": "s2",
+        "label": "When Agent Evaluation Becomes Unreliable: oracle failures (arXiv 2610.16067)",
+        "url": "https://arxiv.org/abs/2610.16067",
+        "retrieved_at": "2026-12-08",
+        "excerpt": "database passes fall from 4,194 to 2,883 over 4,320 episodes ... The non-uniform correction removes 24 to 34 points per agent and changes the highest point estimate.",
+        "source_date": "2026-10-12"
+      }
+    ],
+    "published_at": "2026-12-08",
+    "embedding": null
   }
 ]

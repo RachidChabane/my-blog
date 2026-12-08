@@ -289,7 +289,8 @@
       "agent-benchmarks-cover-little-of-the-work-your-agent-does",
       "low-resource-language-scores-do-not-transfer-to-an-unseen-language",
       "terminal-bench-score-is-conditional-on-runtime-budget",
-      "gemini-4-neon-wins-on-speed"
+      "gemini-4-neon-wins-on-speed",
+      "grader-errors-silently-move-agent-scores"
     ],
     "addedOn": "12-05-2026"
   },
@@ -1008,7 +1009,8 @@
     ],
     "articles": [
       "swe-bench-private-holdout-trust",
-      "patch-quality-rate-needs-a-consistent-grader"
+      "patch-quality-rate-needs-a-consistent-grader",
+      "grader-errors-silently-move-agent-scores"
     ],
     "addedOn": "24-07-2026"
   },
@@ -2498,7 +2500,8 @@
       "false-consensus"
     ],
     "articles": [
-      "llm-screen-recall-needs-a-sample-of-what-it-rejected"
+      "llm-screen-recall-needs-a-sample-of-what-it-rejected",
+      "grader-errors-silently-move-agent-scores"
     ],
     "addedOn": "11-11-2026"
   },
@@ -2596,7 +2599,8 @@
       "agent-observability"
     ],
     "articles": [
-      "observability-is-not-evaluation"
+      "observability-is-not-evaluation",
+      "grader-errors-silently-move-agent-scores"
     ],
     "addedOn": "07-07-2026"
   },
@@ -2839,7 +2843,8 @@
       "weak-oracle-tests"
     ],
     "articles": [
-      "verification-frontiere-action-2026-08"
+      "verification-frontiere-action-2026-08",
+      "grader-errors-silently-move-agent-scores"
     ],
     "addedOn": "03-08-2026"
   },
@@ -2974,6 +2979,34 @@
       "refusal-behavior-is-not-a-security-control"
     ],
     "addedOn": "26-07-2026"
+  },
+  {
+    "id": "frozen-episode-regrading",
+    "label": {
+      "fr": "Re-correction d'épisodes figés",
+      "en": "Frozen-episode re-grading"
+    },
+    "definition": {
+      "en": "An audit that keeps recorded agent episodes fixed and replaces only the grader, usually on a stratified sample of both passed and failed episodes. Any change in score is attributable to the grading instrument, and its size shows whether a leaderboard gap is resolved.",
+      "fr": "Audit qui garde fixes les épisodes d'agent enregistrés et ne remplace que le correcteur, en général sur un échantillon stratifié d'épisodes réussis et échoués. Tout changement de score est imputable à l'instrument de notation, et son ampleur indique si un écart de classement est réellement établi."
+    },
+    "theme": "evals-quality",
+    "aliases": [
+      "re-grading",
+      "regrade audit",
+      "grader swap",
+      "re-correction"
+    ],
+    "related": [
+      "silent-grader-error",
+      "elusion-test",
+      "subsample-replay",
+      "benchmark-auditability"
+    ],
+    "articles": [
+      "grader-errors-silently-move-agent-scores"
+    ],
+    "addedOn": "08-12-2026"
   },
   {
     "id": "generative-engine-optimization",
@@ -6354,6 +6387,35 @@
     "addedOn": "12-07-2026"
   },
   {
+    "id": "silent-grader-error",
+    "label": {
+      "fr": "Erreur silencieuse du correcteur",
+      "en": "Silent grader error"
+    },
+    "definition": {
+      "en": "A fault in the step that turns an agent episode into a score, such as a mis-specified check or a faulty oracle, that raises no error and lets the run finish normally. The recorded scores shift, and rankings can change, while the agent's behavior stays identical.",
+      "fr": "Défaut dans l'étape qui transforme un épisode d'agent en score, par exemple une vérification mal spécifiée ou un oracle défaillant, qui ne lève aucune erreur et laisse l'exécution se terminer normalement. Les scores enregistrés se déplacent et les classements peuvent changer, alors que le comportement de l'agent reste identique."
+    },
+    "theme": "evals-quality",
+    "aliases": [
+      "grader error",
+      "instrument error",
+      "silent instrument error",
+      "oracle failure",
+      "erreur de correcteur"
+    ],
+    "related": [
+      "weak-oracle-tests",
+      "false-success",
+      "agent-evaluation",
+      "evaluation-harness"
+    ],
+    "articles": [
+      "grader-errors-silently-move-agent-scores"
+    ],
+    "addedOn": "08-12-2026"
+  },
+  {
     "id": "software-design-canon",
     "label": {
       "fr": "Canon de conception logicielle",
@@ -7563,7 +7625,8 @@
       "verification-frontiere-action-2026-08",
       "the-oracle-decides-repo-scale-migration",
       "remediation-throughput-is-the-security-constraint",
-      "ask-when-unsure-is-gated-on-detection"
+      "ask-when-unsure-is-gated-on-detection",
+      "grader-errors-silently-move-agent-scores"
     ],
     "addedOn": "06-07-2026"
   },

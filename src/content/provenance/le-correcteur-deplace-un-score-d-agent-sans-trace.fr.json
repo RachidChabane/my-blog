@@ -1,0 +1,19 @@
+{
+  "slug": "le-correcteur-deplace-un-score-d-agent-sans-trace",
+  "lang": "fr",
+  "translationKey": "grader-errors-silently-move-agent-scores",
+  "citations": [
+    {
+      "sourceId": "s1",
+      "label": "Silent Instrument Errors Reorder Agent Leaderboards (arXiv 2611.04399)",
+      "url": "https://arxiv.org/abs/2611.04399",
+      "excerpt": "The gap comes from the grader. ... a mode check that misreads four files collapses their scores by 59 to 82 points while printing no error."
+    },
+    {
+      "sourceId": "s2",
+      "label": "When Agent Evaluation Becomes Unreliable: oracle failures (arXiv 2610.16067)",
+      "url": "https://arxiv.org/abs/2610.16067",
+      "excerpt": "database passes fall from 4,194 to 2,883 over 4,320 episodes ... The non-uniform correction removes 24 to 34 points per agent and changes the highest point estimate."
+    }
+  ]
+}
