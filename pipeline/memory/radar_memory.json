@@ -3417,5 +3417,34 @@
     ],
     "published_at": "2026-12-07",
     "embedding": null
+  },
+  {
+    "translation_key": "gemini-interactions-system-input",
+    "topic_id": "gemini-interactions-system-input",
+    "dedup_key": "gemini interactions system input",
+    "title": "Gemini lets you change the rules mid-conversation",
+    "slugs": {
+      "fr": "gemini-system-input-regles-en-cours-de-conversation",
+      "en": "gemini-system-input-mid-conversation-rules"
+    },
+    "sources": [
+      {
+        "label": "Gemini API release notes",
+        "url": "https://ai.google.dev/gemini-api/docs/changelog",
+        "date": "03-12-2026"
+      },
+      {
+        "label": "Gemini API guide: Mid-conversation system instructions",
+        "url": "https://ai.google.dev/gemini-api/docs/mid-conversation-instructions",
+        "date": "03-12-2026"
+      },
+      {
+        "label": "Releasebot: Gemini API updates",
+        "url": "https://releasebot.io/updates/google/gemini-api",
+        "date": "03-12-2026"
+      }
+    ],
+    "published_at": "2026-12-09",
+    "embedding": null
   }
 ]
