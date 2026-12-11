@@ -1,0 +1,19 @@
+{
+  "slug": "does-your-critic-beat-best-of-n-at-equal-cost",
+  "lang": "en",
+  "translationKey": "critic-vs-budget-matched-best-of-n",
+  "citations": [
+    {
+      "sourceId": "s1",
+      "label": "Beyond Passing Tests: Controlled Re-evaluation of Techniques for LLM-Generated Code Quality (arXiv)",
+      "url": "https://arxiv.org/abs/2610.38977",
+      "excerpt": "1 of 66 techniques beats best-of-n on its primary target beyond the 95% interval"
+    },
+    {
+      "sourceId": "s2",
+      "label": "Engineering Reliable Coding Agents (arXiv)",
+      "url": "https://arxiv.org/abs/2608.13867",
+      "excerpt": "improvements at one layer often fail to propagate to end-to-end outcomes"
+    }
+  ]
+}

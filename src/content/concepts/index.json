@@ -1124,7 +1124,8 @@
     "articles": [
       "ai-evaluation-compute-cost",
       "repair-guidance-loses-to-resampling",
-      "agent-session-budget-inflection-point"
+      "agent-session-budget-inflection-point",
+      "critic-vs-budget-matched-best-of-n"
     ],
     "addedOn": "17-06-2026"
   },
@@ -1176,6 +1177,34 @@
       "agent-write-volume-breaks-git-design-assumptions"
     ],
     "addedOn": "13-10-2026"
+  },
+  {
+    "id": "budget-matched-baseline",
+    "label": {
+      "fr": "Référence à budget égal",
+      "en": "Budget-matched baseline"
+    },
+    "definition": {
+      "fr": "Comparaison d'un composant ajouté à un pipeline (critique, boucle de réparation, reclasseur) avec la même base à qui l'on donne le même coût d'inférence, typiquement en échantillonnant plus de candidats. Elle sépare le gain apporté par la technique de celui apporté par le simple surcroît de calcul.",
+      "en": "Comparing a stage added to a pipeline (a critic, a repair loop, a reranker) against the same pipeline given the same inference cost, typically by sampling more candidates. It separates the gain from the technique itself from the gain that extra compute alone would have bought."
+    },
+    "theme": "evals-quality",
+    "aliases": [
+      "equal-cost baseline",
+      "compute-matched baseline",
+      "matched-cost comparison",
+      "référence à coût égal"
+    ],
+    "related": [
+      "best-of-n-sampling",
+      "cost-aware-evaluation",
+      "thinking-token-budget",
+      "verification-gap"
+    ],
+    "articles": [
+      "critic-vs-budget-matched-best-of-n"
+    ],
+    "addedOn": "11-12-2026"
   },
   {
     "id": "cache-block-control",
@@ -2134,7 +2163,8 @@
       "agent-session-budget-inflection-point",
       "serving-stack-before-quantization-coding-agents",
       "gemini-4-neon-wins-on-speed",
-      "coding-agent-harness-tax"
+      "coding-agent-harness-tax",
+      "critic-vs-budget-matched-best-of-n"
     ],
     "addedOn": "17-06-2026"
   },
@@ -3199,7 +3229,8 @@
       "patch-quality-rate-needs-a-consistent-grader",
       "low-resource-language-scores-do-not-transfer-to-an-unseen-language",
       "terminal-bench-score-is-conditional-on-runtime-budget",
-      "serving-stack-before-quantization-coding-agents"
+      "serving-stack-before-quantization-coding-agents",
+      "critic-vs-budget-matched-best-of-n"
     ],
     "addedOn": "15-07-2026"
   },
@@ -7496,7 +7527,8 @@
       "verification-horizon"
     ],
     "articles": [
-      "agent-session-budget-inflection-point"
+      "agent-session-budget-inflection-point",
+      "critic-vs-budget-matched-best-of-n"
     ],
     "addedOn": "15-09-2026"
   },

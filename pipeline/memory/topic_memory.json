@@ -11777,5 +11777,35 @@
     ],
     "published_at": "2026-12-08",
     "embedding": null
+  },
+  {
+    "translation_key": "critic-vs-budget-matched-best-of-n",
+    "topic_id": "code-quality-techniques-vs-budget-matched-best-of-n",
+    "dedup_key": "llm code quality improvement techniques rarely beat budget matched best of n sampling",
+    "title": "Does your critic beat best-of-n at equal cost?",
+    "slugs": {
+      "fr": "votre-critique-bat-il-le-best-of-n-a-cout-egal",
+      "en": "does-your-critic-beat-best-of-n-at-equal-cost"
+    },
+    "sources": [
+      {
+        "source_id": "s1",
+        "label": "Beyond Passing Tests: Controlled Re-evaluation of Techniques for LLM-Generated Code Quality (arXiv)",
+        "url": "https://arxiv.org/abs/2610.38977",
+        "retrieved_at": "2026-12-11",
+        "excerpt": "1 of 66 techniques beats best-of-n on its primary target beyond the 95% interval",
+        "source_date": "2026-10-28"
+      },
+      {
+        "source_id": "s2",
+        "label": "Engineering Reliable Coding Agents (arXiv)",
+        "url": "https://arxiv.org/abs/2608.13867",
+        "retrieved_at": "2026-12-11",
+        "excerpt": "improvements at one layer often fail to propagate to end-to-end outcomes",
+        "source_date": "2026-08-14"
+      }
+    ],
+    "published_at": "2026-12-11",
+    "embedding": null
   }
 ]
