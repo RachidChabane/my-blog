@@ -3446,5 +3446,29 @@
     ],
     "published_at": "2026-12-09",
     "embedding": null
+  },
+  {
+    "translation_key": "codex-cli-0-175-exec-cloud",
+    "topic_id": "codex-cli-0-175-exec-cloud",
+    "dedup_key": "codex cli 0 175 exec cloud",
+    "title": "Codex CLI 0.175.0 removes codex cloud",
+    "slugs": {
+      "fr": "codex-0-175-supprime-codex-cloud",
+      "en": "codex-0-175-removes-codex-cloud"
+    },
+    "sources": [
+      {
+        "label": "GitHub release rust-v0.175.0",
+        "url": "https://github.com/openai/codex/releases",
+        "date": "09-12-2026"
+      },
+      {
+        "label": "Releasebot - Codex updates by OpenAI",
+        "url": "https://releasebot.io/updates/openai/codex",
+        "date": "09-12-2026"
+      }
+    ],
+    "published_at": "2026-12-11",
+    "embedding": null
   }
 ]
