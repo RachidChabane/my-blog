@@ -3470,5 +3470,39 @@
     ],
     "published_at": "2026-12-11",
     "embedding": null
+  },
+  {
+    "translation_key": "gpt-6-3-astra-persistent-reasoning",
+    "topic_id": "gpt-6-3-astra-persistent-reasoning",
+    "dedup_key": "gpt 6 3 astra persistent reasoning",
+    "title": "GPT-6.3 Astra can work on one request for 24 hours",
+    "slugs": {
+      "fr": "gpt-6-3-astra-peut-travailler-24-heures-sur-une-requete",
+      "en": "gpt-6-3-astra-can-work-24-hours-on-one-request"
+    },
+    "sources": [
+      {
+        "label": "OpenAI API changelog",
+        "url": "https://developers.openai.com/api/docs/changelog",
+        "date": "11-12-2026"
+      },
+      {
+        "label": "OpenAI guide: Persistent reasoning",
+        "url": "https://developers.openai.com/api/docs/guides/persistent-reasoning",
+        "date": "11-12-2026"
+      },
+      {
+        "label": "MacRumors launch report",
+        "url": "https://www.macrumors.com/2026/12/11/openai-gpt-6-3-astra/",
+        "date": "11-12-2026"
+      },
+      {
+        "label": "OpenAI guide: Migrating from GPT-6.2 Astra",
+        "url": "https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra",
+        "date": "11-12-2026"
+      }
+    ],
+    "published_at": "2026-12-14",
+    "embedding": null
   }
 ]
