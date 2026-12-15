@@ -1,0 +1,19 @@
+{
+  "slug": "tests-verts-agent-preuve-faible",
+  "lang": "fr",
+  "translationKey": "agent-tests-validity-vs-defect-exposure",
+  "citations": [
+    {
+      "sourceId": "s1",
+      "label": "SpecEngineeringBench (arXiv 2611.32973)",
+      "url": "https://arxiv.org/abs/2611.32973",
+      "excerpt": "Across seven frontier coding agents, results reveal that test validity and coverage decouple from defect exposure: agents achieve a 91.47% Head Pass Rate and 80.48% Change-focused Coverage alongside a 26.36% Fail-to-Pass Rate, while localization recall drops from 78.11% at the file level to 51.29% at the function level."
+    },
+    {
+      "sourceId": "s2",
+      "label": "Beyond Test Presence (arXiv 2607.12068)",
+      "url": "https://huggingface.co/papers/2607.12068.md",
+      "excerpt": "AI agents performed better than humans in Edge-Case Coverage, with almost twice the variety of boundary checks (Variety Score: 0.62 vs 0.32) and a higher frequency of null-safety testing (13.40% vs. 8.3%), even though human developers had a slight advantage in Assertion Strength (88.1% strong assertions vs. 85.37% for agents). But this thoroughness comes at a price: due mostly to their reliance on file I/O and non-deterministic logic, agent-generated tests exhibited a higher risk of flakiness (Candidate Rate: 0.41 vs. 0.30)."
+    }
+  ]
+}

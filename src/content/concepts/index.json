@@ -290,7 +290,8 @@
       "low-resource-language-scores-do-not-transfer-to-an-unseen-language",
       "terminal-bench-score-is-conditional-on-runtime-budget",
       "gemini-4-neon-wins-on-speed",
-      "grader-errors-silently-move-agent-scores"
+      "grader-errors-silently-move-agent-scores",
+      "agent-tests-validity-vs-defect-exposure"
     ],
     "addedOn": "12-05-2026"
   },
@@ -2822,6 +2823,34 @@
     "addedOn": "11-10-2026"
   },
   {
+    "id": "fail-to-pass-test",
+    "label": {
+      "fr": "Test fail-to-pass",
+      "en": "Fail-to-pass test"
+    },
+    "definition": {
+      "fr": "Test qui échoue sur le code avant un correctif et réussit sur le code après correctif. C'est la définition opérationnelle d'un test qui aurait détecté le défaut, par opposition à un test simplement vert ou qui couvre les lignes modifiées.",
+      "en": "A test that fails on the code before a fix and passes on the code after it. It is the operational definition of a test that would have caught the defect, as opposed to a test that is merely green or that covers the changed lines."
+    },
+    "theme": "evals-quality",
+    "aliases": [
+      "fail-to-pass",
+      "F2P test",
+      "FAIL_TO_PASS",
+      "test fail-to-pass",
+      "défaut exposé par un test"
+    ],
+    "related": [
+      "weak-oracle-tests",
+      "swe-bench",
+      "proxy-metric"
+    ],
+    "articles": [
+      "agent-tests-validity-vs-defect-exposure"
+    ],
+    "addedOn": "15-12-2026"
+  },
+  {
     "id": "false-consensus",
     "label": {
       "fr": "Faux consensus",
@@ -2982,6 +3011,33 @@
       "lossless-decoding-precision-property"
     ],
     "addedOn": "17-09-2026"
+  },
+  {
+    "id": "flaky-test",
+    "label": {
+      "fr": "Test instable",
+      "en": "Flaky test"
+    },
+    "definition": {
+      "fr": "Test dont le résultat varie entre exécutions sur un même code, souvent à cause d'entrées-sorties de fichiers, de non-déterminisme ou de dépendances à l'ordre ou au temps. Il fausse les contrôles fondés sur un échec attendu, car un échec aléatoire sur le code d'origine passe pour une détection.",
+      "en": "A test whose outcome varies between runs on the same code, typically because of file I/O, non-determinism, or order and timing dependencies. It corrupts checks that rely on an expected failure, since a random failure on the pre-fix code is mistaken for a detection."
+    },
+    "theme": "evals-quality",
+    "aliases": [
+      "flaky tests",
+      "test flakiness",
+      "non-deterministic test",
+      "flakiness",
+      "test non déterministe"
+    ],
+    "related": [
+      "test-hermeticity",
+      "fail-to-pass-test"
+    ],
+    "articles": [
+      "agent-tests-validity-vs-defect-exposure"
+    ],
+    "addedOn": "15-12-2026"
   },
   {
     "id": "forensic-path-drill",
@@ -5201,7 +5257,8 @@
       "ai-rediscovered-vulnerabilities-leak-the-disclosure-window",
       "strict-tool-decoding-is-a-per-model-serving-decision",
       "frontier-model-factuality-depends-on-what-a-wrong-answer-costs",
-      "speedup-prs-one-evidence-bar"
+      "speedup-prs-one-evidence-bar",
+      "agent-tests-validity-vs-defect-exposure"
     ],
     "addedOn": "18-07-2026"
   },
@@ -5904,7 +5961,8 @@
     ],
     "articles": [
       "agent-coding-gains-stop-at-the-review-queue",
-      "speedup-prs-one-evidence-bar"
+      "speedup-prs-one-evidence-bar",
+      "agent-tests-validity-vs-defect-exposure"
     ],
     "addedOn": "13-10-2026"
   },
@@ -6783,7 +6841,8 @@
       "reward-hacking-inflates-coding-benchmarks",
       "swe-bench-private-holdout-trust",
       "the-oracle-decides-repo-scale-migration",
-      "ask-when-unsure-is-gated-on-detection"
+      "ask-when-unsure-is-gated-on-detection",
+      "agent-tests-validity-vs-defect-exposure"
     ],
     "addedOn": "18-06-2026"
   },
@@ -7658,7 +7717,8 @@
       "the-oracle-decides-repo-scale-migration",
       "remediation-throughput-is-the-security-constraint",
       "ask-when-unsure-is-gated-on-detection",
-      "grader-errors-silently-move-agent-scores"
+      "grader-errors-silently-move-agent-scores",
+      "agent-tests-validity-vs-defect-exposure"
     ],
     "addedOn": "06-07-2026"
   },
