@@ -3504,5 +3504,34 @@
     ],
     "published_at": "2026-12-14",
     "embedding": null
+  },
+  {
+    "translation_key": "muse-ember-1-1-price-cut",
+    "topic_id": "muse-ember-1-1-price-cut",
+    "dedup_key": "muse ember 1 1 price cut",
+    "title": "Meta ships Muse Ember 1.1: cheaper per token, more hallucinations",
+    "slugs": {
+      "fr": "muse-ember-1-1-prix-baisse-30-pourcent",
+      "en": "muse-ember-1-1-price-cut-30-percent"
+    },
+    "sources": [
+      {
+        "label": "Meta Model API product page",
+        "url": "https://dev.meta.ai/products/meta-model-api/",
+        "date": "18-12-2026"
+      },
+      {
+        "label": "Artificial Analysis: Muse Ember 1.1 article",
+        "url": "https://artificialanalysis.ai/articles/muse-ember-1-1",
+        "date": "08-12-2026"
+      },
+      {
+        "label": "datastudios.org: Muse Ember 1.1 API pricing",
+        "url": "https://www.datastudios.org/post/meta-muse-ember-1-1-api-pricing-0-07-input-0-35-output-30-percent-cheaper",
+        "date": "09-12-2026"
+      }
+    ],
+    "published_at": "2026-12-18",
+    "embedding": null
   }
 ]
